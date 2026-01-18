@@ -199,7 +199,7 @@ export default function NewSessionPage() {
                         <FormField control={form.control} name="preWeight" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Weight (kg)</FormLabel>
-                                <FormControl><Input type="number" placeholder="e.g., 70.5" {...field} /></FormControl>
+                                <FormControl><Input type="number" placeholder="e.g., 70.5" {...field} value={field.value ?? ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />
@@ -207,14 +207,14 @@ export default function NewSessionPage() {
                             <FormField control={form.control} name="preSystolic" render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>BP Systolic</FormLabel>
-                                    <FormControl><Input type="number" placeholder="e.g., 140" {...field} /></FormControl>
+                                    <FormControl><Input type="number" placeholder="e.g., 140" {...field} value={field.value ?? ''} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )} />
                             <FormField control={form.control} name="preDiastolic" render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>BP Diastolic</FormLabel>
-                                    <FormControl><Input type="number" placeholder="e.g., 90" {...field} /></FormControl>
+                                    <FormControl><Input type="number" placeholder="e.g., 90" {...field} value={field.value ?? ''} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )} />
@@ -225,7 +225,7 @@ export default function NewSessionPage() {
                         <FormField control={form.control} name="postWeight" render={({ field }) => (
                              <FormItem>
                                 <FormLabel>Weight (kg)</FormLabel>
-                                <FormControl><Input type="number" placeholder="e.g., 68.0" {...field} /></FormControl>
+                                <FormControl><Input type="number" placeholder="e.g., 68.0" {...field} value={field.value ?? ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />
@@ -233,14 +233,14 @@ export default function NewSessionPage() {
                             <FormField control={form.control} name="postSystolic" render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>BP Systolic</FormLabel>
-                                    <FormControl><Input type="number" placeholder="e.g., 120" {...field} /></FormControl>
+                                    <FormControl><Input type="number" placeholder="e.g., 120" {...field} value={field.value ?? ''} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )} />
                             <FormField control={form.control} name="postDiastolic" render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>BP Diastolic</FormLabel>
-                                    <FormControl><Input type="number" placeholder="e.g., 80" {...field} /></FormControl>
+                                    <FormControl><Input type="number" placeholder="e.g., 80" {...field} value={field.value ?? ''} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )} />
@@ -251,14 +251,14 @@ export default function NewSessionPage() {
                          <FormField control={form.control} name="durationMinutes" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Session Duration (minutes)</FormLabel>
-                                <FormControl><Input type="number" placeholder="e.g., 240" {...field} /></FormControl>
+                                <FormControl><Input type="number" placeholder="e.g., 240" {...field} value={field.value ?? ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />
                          <FormField control={form.control} name="fluidRemoved" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Fluid Removed (mL)</FormLabel>
-                                <FormControl><Input type="number" placeholder="e.g., 3500" {...field} /></FormControl>
+                                <FormControl><Input type="number" placeholder="e.g., 3500" {...field} value={field.value ?? ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />

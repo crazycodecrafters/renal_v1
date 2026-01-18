@@ -83,7 +83,7 @@ export default function FluidsPage() {
     try {
         await logFluidIntake(firestore, user.uid, data.quantity, data.type);
         toast({ title: "Intake Logged", description: `${data.quantity}mL of ${data.type} added.` });
-        form.reset({ quantity: 0 });
+        form.reset();
     } catch (error) {
         toast({ variant: "destructive", title: "Logging Failed", description: "Could not log your intake." });
     }
@@ -128,7 +128,7 @@ export default function FluidsPage() {
                                 render={({ field }) => (
                                     <FormItem className="flex-1 space-y-2">
                                         <FormLabel>Quantity (mL)</FormLabel>
-                                        <FormControl><Input type="number" placeholder="e.g., 250" {...field} /></FormControl>
+                                        <FormControl><Input type="number" placeholder="e.g., 250" {...field} value={field.value ?? ''} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )}
