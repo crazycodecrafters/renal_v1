@@ -3,7 +3,7 @@
 import { StatCard } from "@/components/dashboard/stat-card";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
-import { User, Alert, TreatmentSession } from "@/lib/types";
+import { User, Alert, TreatmentSession, AIInference } from "@/lib/types";
 import { BriefcaseMedical, Users, Bot, ShieldCheck, Activity } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import Link from "next/link";
@@ -17,29 +17,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { format, formatDistanceToNow } from 'date-fns';
-
 
 export default function AdminDashboard() {
   const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
   const alertsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'alerts') : null, [firestore]);
-  const sessionsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'treatment_sessions') : null, [firestore]);
   const inferencesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'ai_inferences') : null, [firestore]);
   
-
   const { data: users, isLoading: usersLoading } = useCollection<User>(usersQuery);
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
-  const { data: sessions, isLoading: sessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
-  const { data: inferences, isLoading: inferencesLoading } = useCollection<any>(inferencesQuery);
+  const { data: inferences, isLoading: inferencesLoading } = useCollection<AIInference>(inferencesQuery);
 
   const patientCount = users?.filter(u => u.role === 'patient').length || 0;
   const clinicianCount = users?.filter(u => u.role === 'doctor' || u.role === 'nurse').length || 0;
   const openAlerts = alerts?.filter(a => a.status === 'open').length || 0;
   const pendingReviews = inferences?.filter((i: any) => i.status === 'pending_review').length || 0;
   
-  const isLoading = usersLoading || alertsLoading || sessionsLoading || inferencesLoading;
+  const isLoading = usersLoading || alertsLoading || inferencesLoading;
 
   return (
     <div className="space-y-6">
@@ -88,7 +83,7 @@ export default function AdminDashboard() {
                             <TableCell className="text-muted-foreground">12m ago</TableCell>
                         </TableRow>
                          <TableRow>
-                            <TableCell><Badge color="blue">USER</Badge></TableCell>
+                            <TableCell><Badge className="bg-blue-100 text-blue-800">USER</Badge></TableCell>
                             <TableCell className="font-medium">User Suspended</TableCell>
                             <TableCell className="text-muted-foreground">admin@apollo.com</TableCell>
                             <TableCell className="text-muted-foreground">1h ago</TableCell>

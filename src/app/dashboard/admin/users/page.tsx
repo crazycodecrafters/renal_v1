@@ -93,15 +93,15 @@ export default function UserManagementPage() {
                     <Badge 
                         variant={user.status === 'active' ? 'default' : 'secondary'} 
                         className={
-                            user.status === 'active' ? 'bg-green-100 text-green-800' : 
-                            user.status === 'suspended' ? 'bg-yellow-100 text-yellow-800' : ''
+                            user.status === 'active' ? 'bg-green-100 text-green-800 hover:bg-green-100/80' : 
+                            user.status === 'suspended' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100/80' : ''
                         }
                     >
                       {user.status}
                     </Badge>
                   </TableCell>
                   <TableCell>{user.clinic?.clinicName}</TableCell>
-                  <TableCell>{format(new Date(user.createdAt), 'PP')}</TableCell>
+                  <TableCell>{user.createdAt ? format(new Date(user.createdAt), 'PP') : 'N/A'}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

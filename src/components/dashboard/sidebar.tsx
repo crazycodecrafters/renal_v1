@@ -17,7 +17,7 @@ import {
   Calendar,
   Droplets,
 } from 'lucide-react';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter, SidebarGroup, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { usePathname } from 'next/navigation';
@@ -110,7 +110,7 @@ export function DashboardSidebar({ user, onLogout }: { user: User, onLogout: () 
         <div className="flex items-center gap-3 p-2">
           <Avatar className="h-9 w-9">
             <AvatarImage src={user.profile.profileImageUrl} alt={`${user.profile.firstName}'s avatar`} />
-            <AvatarFallback>{user.profile.firstName.charAt(0)}{user.profile.lastName.charAt(0)}</AvatarFallback>
+            <AvatarFallback>{user.profile.firstName?.charAt(0)}{user.profile.lastName?.charAt(0)}</AvatarFallback>
           </Avatar>
           <div className="flex-1 flex flex-col overflow-hidden">
             <p className="truncate font-medium">{user.profile.firstName} {user.profile.lastName}</p>

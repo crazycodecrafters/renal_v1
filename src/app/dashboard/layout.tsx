@@ -3,12 +3,12 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { User, UserRole } from '@/lib/types';
+import { User } from '@/lib/types';
 import { Sidebar, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { DashboardSidebar } from '@/components/dashboard/sidebar';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Toaster } from '@/components/ui/toaster';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +16,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const isMobile = useIsMobile();
   const firestore = useFirestore();
+  const auth = useAuth();
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -32,16 +33,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isLoading = isAuthLoading || isProfileLoading;
 
-  const handleLogout = () => {
-    // In a real app, you'd call Firebase sign out
-    // For now, we'll clear the user from state and redirect
-    if (auth) {
-        auth.signOut();
+  const handleLogout = React.useCallback(() => {
+    if (!auth) {
+      console.error("Auth service is not available for logout.");
+      return;
     }
+    auth.signOut();
     router.push('/login');
-  };
-  
-  const auth = useAuth();
+  }, [auth, router]);
 
 
   if (isLoading || !userProfile) {
