@@ -13,21 +13,34 @@ service cloud.firestore {
     function isClinician() { return isDoctor() || isNurse() || isAdmin(); }
 
     function hasImageConsent(patientId) {
-      let consent = get(/databases/$(database)/documents/users/$(patientId)).data.consents;
-      return consent.imageAnalysis == true;
+      let consents = get(get(/databases/$(database)/documents/users/$(patientId)).data, 'consents', null);
+      return consents != null && consents.imageAnalysis == true;
     }
     
     function hasAIConsent(patientId) {
-      let consent = get(/databases/$(database)/documents/users/$(patientId)).data.consents;
-      return consent.aiUse == true;
+      let consents = get(get(/databases/$(database)/documents/users/$(patientId)).data, 'consents', null);
+      return consents != null && consents.aiUse == true;
     }
     
     function isDuringActiveSession(patientId) {
-      let now = request.time;
       let activeSession = get(/databases/$(database)/documents/active_sessions/$(patientId));
       return activeSession.exists && 
-             now >= activeSession.data.startTime && 
-             now <= activeSession.data.endTime;
+             request.time >= activeSession.data.startTime && 
+             request.time <= activeSession.data.endTime;
+    }
+
+    // Helper function to safely check for image uploads and consent.
+    function canWriteSessionWithImages(resource) {
+      let accessSite = get(resource.data, 'accessSite', null);
+      if (accessSite == null) {
+        return true; // No access site info, so no images.
+      }
+      let imageUrls = get(accessSite, 'imageUrls', null);
+      if (imageUrls == null || imageUrls.size() == 0) {
+        return true; // No images provided.
+      }
+      // Images are provided, so we must check consent.
+      return hasImageConsent(resource.data.patientId);
     }
 
     // Users collection
@@ -40,14 +53,7 @@ service cloud.firestore {
 
     // Treatment sessions
     match /treatment_sessions/{sessionId} {
-      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin()) &&
-        ( !('accessSite' in request.resource.data) ||
-          request.resource.data.accessSite == null ||
-          !('imageUrls' in request.resource.data.accessSite) ||
-          request.resource.data.accessSite.imageUrls == null ||
-          request.resource.data.accessSite.imageUrls.size() == 0 ||
-          hasImageConsent(request.resource.data.patientId)
-        );
+      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin()) && canWriteSessionWithImages(request.resource);
       allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || (isPatient() && resource.data.status == 'draft'));
       allow delete: if isAdmin();
@@ -68,7 +74,7 @@ service cloud.firestore {
     }
 
     // Medications
-    match /medications/{medId} {
+    match /medications/{medicationId} {
       allow create: if isSignedIn() && (isDoctor() || isAdmin());
       allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor());

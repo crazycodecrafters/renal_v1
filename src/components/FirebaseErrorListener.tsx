@@ -10,11 +10,16 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handlePermissionError = (error: FirestorePermissionError) => {
-      console.error('Firestore Permission Error:', error.toContextObject());
+      const context = error.toContextObject();
+      console.error('Firestore Permission Error Context:', context);
+      
+      const description = `You do not have permission to ${context.operation} the document at '${context.path}'. Please check security rules and user permissions.`;
+
       toast({
         variant: 'destructive',
-        title: 'Permission Denied',
-        description: error.message,
+        title: 'Firestore Permission Denied',
+        description: description,
+        duration: 10000,
       });
     };
 
