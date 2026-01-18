@@ -33,12 +33,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isLoading = isAuthLoading || isProfileLoading;
 
-  const handleLogout = React.useCallback(() => {
+  const handleLogout = React.useCallback(async () => {
     if (!auth) {
       console.error("Auth service is not available for logout.");
       return;
     }
-    auth.signOut();
+    await auth.signOut();
     router.push('/login');
   }, [auth, router]);
 

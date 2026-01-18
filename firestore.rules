@@ -32,7 +32,7 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      allow read: if isSignedIn() && (isAdmin() || isOwnUser(userId) || isClinician());
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwnUser(userId));
       allow create: if request.auth != null && isOwnUser(userId);
       allow update: if isSignedIn() && (isAdmin() || isOwnUser(userId));
       allow delete: if isAdmin();
