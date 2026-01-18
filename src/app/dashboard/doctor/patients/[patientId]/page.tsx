@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User, Cake, VenetianSnail, Phone } from "lucide-react";
+import { User, Cake, BriefcaseMedical, Phone } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -63,7 +63,7 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
             <span className="text-sm">{calculateAge(patient.profile.dateOfBirth)} years old</span>
         </div>
          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <VenetianSnail className="w-5 h-5 text-muted-foreground" />
+            <BriefcaseMedical className="w-5 h-5 text-muted-foreground" />
             <span className="text-sm">{patient.clinic.clinicName}</span>
         </div>
          <div className="flex items-center gap-3 rounded-lg border p-3">
