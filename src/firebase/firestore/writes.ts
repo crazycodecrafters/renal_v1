@@ -9,12 +9,13 @@ import { v4 as uuidv4 } from 'uuid';
 /**
  * Saves an AI inference result to Firestore.
  */
-export function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInference, 'id'>) {
+export function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInference, 'id' | 'inferenceId' | 'createdAt'>) {
   const collectionRef = collection(firestore, 'ai_inferences');
   
   const dataToSave = {
     ...inferenceData,
-    createdAt: new Date().toISOString(), // Use client time for consistency if serverTimestamp is tricky
+    inferenceId: uuidv4(),
+    createdAt: new Date().toISOString(),
   };
 
   return addDoc(collectionRef, dataToSave)
@@ -169,28 +170,31 @@ export function logMedication(firestore: Firestore, patientId: string, medicatio
 /**
  * Creates a new treatment session document logged by a patient.
  */
-export function createTreatmentSession(firestore: Firestore, patientId: string, sessionData: Omit<TreatmentSession, 'id' | 'sessionId' | 'patientId' | 'status' | 'createdAt' | 'createdBy' | 'approvedBy'>) {
-  const collectionRef = collection(firestore, 'treatment_sessions');
+export async function createTreatmentSession(firestore: Firestore, patientId: string, sessionData: Omit<TreatmentSession, 'id' | 'sessionId' | 'patientId' | 'status' | 'createdAt' | 'createdBy' | 'approvedBy'>): Promise<TreatmentSession> {
+  const sessionId = uuidv4();
+  const docRef = doc(firestore, 'treatment_sessions', sessionId);
   
-  const dataToSave: Omit<TreatmentSession, 'id'> = {
+  const dataToSave: Omit<TreatmentSession, 'id' | 'approvedBy'> = {
     ...sessionData,
-    sessionId: uuidv4(),
+    sessionId: sessionId,
     patientId: patientId,
     status: 'pending_review',
     createdBy: patientId,
     createdAt: new Date().toISOString(),
   };
 
-  return addDoc(collectionRef, dataToSave as any) // `any` cast to handle flexible schema
-    .catch(async (serverError) => {
-      const permissionError = new FirestorePermissionError({
-        path: collectionRef.path,
-        operation: 'create',
-        requestResourceData: dataToSave,
-      });
-      errorEmitter.emit('permission-error', permissionError);
-      throw serverError;
+  try {
+    await setDoc(docRef, dataToSave as any);
+    return { ...dataToSave, id: sessionId };
+  } catch (serverError: any) {
+    const permissionError = new FirestorePermissionError({
+      path: docRef.path,
+      operation: 'create',
+      requestResourceData: dataToSave,
     });
+    errorEmitter.emit('permission-error', permissionError);
+    throw serverError;
+  }
 }
 
 

@@ -40,10 +40,12 @@ service cloud.firestore {
 
     // Treatment sessions
     match /treatment_sessions/{sessionId} {
-      allow create: if isSignedIn() && 
-        (isPatient() || isClinician() || isAdmin()) &&
-        (request.resource.data.accessSite.imageUrls == null || 
-         hasImageConsent(request.resource.data.patientId));
+      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin()) &&
+        ( request.resource.data.accessSite == null || 
+          request.resource.data.accessSite.imageUrls == null ||
+          request.resource.data.accessSite.imageUrls.size() == 0 ||
+          hasImageConsent(request.resource.data.patientId)
+        );
       allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || (isPatient() && resource.data.status == 'draft'));
       allow delete: if isAdmin();
@@ -52,7 +54,7 @@ service cloud.firestore {
     // AI Inferences rules
     match /ai_inferences/{inferenceId} {
       allow create: if isSignedIn() && 
-        (isClinician() || request.auth.uid == 'system') &&
+        (isClinician() || isPatient() || request.auth.uid == 'system') &&
         hasAIConsent(request.resource.data.patientId);
       allow read: if isSignedIn() && 
         (isAdmin() || isClinician() || 
@@ -69,6 +71,13 @@ service cloud.firestore {
       allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor());
       allow delete: if isAdmin();
+    }
+
+    // Medication Logs
+    match /medication_logs/{logId} {
+        allow create: if isSignedIn() && isPatient();
+        allow read: if isSignedIn() && (isClinician() || isOwnUser(resource.data.patientId));
+        allow update, delete: if false;
     }
 
     // Fluid intake
@@ -89,7 +98,7 @@ service cloud.firestore {
 
     // Alerts
     match /alerts/{alertId} {
-      allow create: if isSignedIn() && (isClinician() || request.auth.uid == 'system');
+      allow create: if isSignedIn() && (isClinician() || isPatient() || request.auth.uid == 'system');
       allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isClinician());
       allow delete: if isAdmin();

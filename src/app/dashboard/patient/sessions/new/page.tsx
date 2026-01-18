@@ -18,13 +18,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Send } from "lucide-react";
 import Link from "next/link";
-import { useUser, useDoc, useFirestore, useMemoFirebase } from "@/firebase";
+import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createTreatmentSession } from "@/firebase/firestore/writes";
-import type { User, Vitals } from "@/lib/types";
+import { createTreatmentSession, saveAiInference, createAlert } from "@/firebase/firestore/writes";
+import type { User, Vitals, TreatmentSession } from "@/lib/types";
 import { doc } from "firebase/firestore";
+import { aiPoweredRiskAssessment, AIPoweredRiskAssessmentInput } from "@/ai/flows/ai-powered-risk-assessment";
+import { v4 as uuidv4 } from 'uuid';
 
 const sessionFormSchema = z.object({
   durationMinutes: z.coerce.number({ required_error: "Please enter a duration." }).positive("Duration must be positive."),
@@ -53,8 +55,20 @@ const FormFieldCard = ({ title, description, children, delay }: { title: string,
     </Card>
 );
 
+const calculateAge = (dob: string): number => {
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+    }
+    return age;
+};
+
 export default function NewSessionPage() {
     const firestore = useFirestore();
+    const auth = useAuth();
     const { user } = useUser();
     const { toast } = useToast();
     const router = useRouter();
@@ -75,7 +89,7 @@ export default function NewSessionPage() {
     });
 
     async function onSubmit(data: SessionFormValues) {
-        if (!firestore || !user || !userProfile) {
+        if (!firestore || !user || !userProfile || !auth?.currentUser) {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not submit session. User or database not available.' });
             return;
         }
@@ -85,7 +99,7 @@ export default function NewSessionPage() {
         const preVitals: Vitals = {
             weightKg: data.preWeight,
             bp: { systolic: data.preSystolic, diastolic: data.preDiastolic },
-            pulse: 0, // Default value
+            pulse: 0, // Default value, can be expanded later
             temperature: 0, // Default value
         };
         const postVitals: Vitals = {
@@ -96,7 +110,7 @@ export default function NewSessionPage() {
         };
 
         try {
-            await createTreatmentSession(firestore, user.uid, {
+            const newSession = await createTreatmentSession(firestore, user.uid, {
                 clinicId: userProfile.clinic.clinicId,
                 date: new Date().toISOString(),
                 durationMinutes: data.durationMinutes,
@@ -105,13 +119,61 @@ export default function NewSessionPage() {
                 fluidRemoved: data.fluidRemoved,
                 accessSite: data.accessSiteNotes ? { type: 'Catheter', notes: data.accessSiteNotes } : undefined,
                 complications: data.complications ? data.complications.split(',').map(s => s.trim()) : [],
-                // Default values for fields patient doesn't know
                 bloodFlowRate: 0,
                 ultrafiltrationRate: 0,
                 dialysateTemperature: 0,
             });
-            toast({ title: 'Session Logged', description: 'Your session has been submitted for nurse review.' });
+            
+            toast({ title: 'Session Logged', description: 'Your session is submitted for review. Running AI analysis...' });
+
+            const aiInput: AIPoweredRiskAssessmentInput = {
+                patientId: user.uid,
+                sessionId: newSession.sessionId,
+                patientAge: calculateAge(userProfile.profile.dateOfBirth),
+                patientGender: userProfile.profile.gender,
+                preWeightKg: newSession.pre.weightKg,
+                postWeightKg: newSession.post.weightKg,
+                durationMinutes: newSession.durationMinutes,
+                ultrafiltrationRate: newSession.ultrafiltrationRate,
+                medications: newSession.medications || [],
+                labs: [{ type: 'Potassium', value: 5.2 }, { type: 'Hemoglobin', value: 10.1 }], // Mock labs
+            };
+
+            const result = await aiPoweredRiskAssessment(aiInput);
+
+            await saveAiInference(firestore, {
+                patientId: user.uid,
+                sessionId: newSession.sessionId,
+                model: 'gemini-2.5-flash',
+                modelVersion: '1.0',
+                inferenceType: 'risk_assessment',
+                input: aiInput,
+                output: result,
+                status: result.escalateToClinician ? 'pending_review' : 'approved',
+                createdBy: auth.currentUser.uid,
+            });
+
+            if (result.escalateToClinician) {
+                await createAlert(firestore, {
+                    patientId: user.uid,
+                    severity: 'medium',
+                    code: 'AI_ESCALATION',
+                    message: `AI assessment for session on ${new Date(newSession.date).toLocaleDateString()} requires review. Risk level: ${result.riskLevel}.`,
+                    status: 'open',
+                });
+                toast({
+                    title: 'Analysis Complete: Action Required',
+                    description: 'The AI assessment requires clinician review and has been added to their queue.',
+                });
+            } else {
+                toast({
+                    title: 'Analysis Complete',
+                    description: 'AI risk assessment finished. No immediate concerns found.',
+                });
+            }
+
             router.push('/dashboard/patient/sessions');
+
         } catch (error) {
             console.error(error);
             toast({ variant: 'destructive', title: 'Submission Failed', description: 'An error occurred while logging your session.' });
