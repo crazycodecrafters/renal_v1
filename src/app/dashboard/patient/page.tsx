@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { doc, collection, query, where, orderBy, limit } from 'firebase/firestor
 import { User, TreatmentSession } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from 'date-fns';
+import Link from 'next/link';
 
 const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
     <Card>
@@ -31,6 +33,14 @@ const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: st
 export default function PatientDashboard() {
   const { user } = useUser();
   const firestore = useFirestore();
+  const [greeting, setGreeting] = useState('Good day');
+
+  useEffect(() => {
+    const hours = new Date().getHours();
+    if (hours < 12) setGreeting('Good morning');
+    else if (hours < 18) setGreeting('Good afternoon');
+    else setGreeting('Good evening');
+  }, []);
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -89,13 +99,11 @@ export default function PatientDashboard() {
     );
   }
 
-  const latestSession = sessions?.[0];
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 className="text-3xl font-bold">Good afternoon, {userProfile.profile.firstName}! 👋</h1>
+            <h1 className="text-3xl font-bold">{greeting}, {userProfile.profile.firstName}! 👋</h1>
             <p className="text-muted-foreground">Here's an overview of your health today. Your next dialysis session is scheduled for 2:00 PM.</p>
         </div>
         <Button>Log Today's Session</Button>
@@ -110,7 +118,7 @@ export default function PatientDashboard() {
                 Today, <span className="text-primary">2:00</span> PM
                 </>
             }
-            footer="at Apollo North"
+            footer={<>at {userProfile.clinic.clinicName}</>}
         />
          <Stat 
             title="Fluid Intake Today"
@@ -127,7 +135,7 @@ export default function PatientDashboard() {
          <Stat 
             title="Upcoming Appointment"
             icon={<Calendar className="text-muted-foreground" />}
-            value={format(new Date().setDate(new Date().getDate() + 1), 'MMM dd')}
+            value={format(new Date().setDate(new Date().getDate() + 3), 'MMM dd')}
             footer="Dr. Alan Grant - Checkup"
         />
       </div>
@@ -136,11 +144,13 @@ export default function PatientDashboard() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Recent Treatment Sessions</CardTitle>
-            <Button variant="link" className="text-primary">View All <ChevronRight className="w-4 h-4 ml-1" /></Button>
+            <Button asChild variant="link" className="text-primary">
+                <Link href="#">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
+            </Button>
           </CardHeader>
           <CardContent className="space-y-2">
             {sessions && sessions.map(session => (
-              <div key={session.sessionId} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
+              <div key={session.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
                   <div className="flex items-center gap-4">
                     <div className="text-center bg-muted p-2 rounded-md w-16">
                         <p className="font-bold text-lg">{format(new Date(session.date), 'dd')}</p>
@@ -153,7 +163,7 @@ export default function PatientDashboard() {
                     </div>
                   </div>
                    <div className="flex items-center gap-4">
-                    <Badge variant={session.status === 'completed' ? 'default' : 'secondary'} className={`capitalize ${session.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{session.status}</Badge>
+                    <Badge variant={session.status === 'completed' ? 'default' : 'secondary'} className={`capitalize ${session.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{session.status.replace('_', ' ')}</Badge>
                     <ChevronRight className="w-5 h-5 text-muted-foreground" />
                    </div>
               </div>  
@@ -165,7 +175,9 @@ export default function PatientDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Today's Medications</CardTitle>
-             <Button variant="link" className="text-primary">Manage <ChevronRight className="w-4 h-4 ml-1" /></Button>
+             <Button asChild variant="link" className="text-primary">
+                <Link href="#">Manage <ChevronRight className="w-4 h-4 ml-1" /></Link>
+             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
