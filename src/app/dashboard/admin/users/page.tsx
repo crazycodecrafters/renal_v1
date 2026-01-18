@@ -31,9 +31,14 @@ import { collection } from "firebase/firestore";
 import { User } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
+import { updateUserStatus } from "@/firebase/firestore/writes";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 
 export default function UserManagementPage() {
   const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loadingUserId, setLoadingUserId] = useState<string | null>(null);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -41,6 +46,28 @@ export default function UserManagementPage() {
   }, [firestore]);
 
   const { data: users, isLoading } = useCollection<User>(usersQuery);
+
+  const handleUpdateStatus = async (user: User) => {
+    if (!firestore) return;
+    const newStatus = user.status === 'active' ? 'suspended' : 'active';
+    setLoadingUserId(user.uid);
+    try {
+      await updateUserStatus(firestore, user.uid, newStatus);
+      toast({
+        title: "User Updated",
+        description: `${user.profile.firstName} ${user.profile.lastName}'s status has been set to ${newStatus}.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Update Failed",
+        description: "Could not update user status.",
+      });
+    } finally {
+      setLoadingUserId(null);
+    }
+  };
+
 
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
@@ -105,16 +132,18 @@ export default function UserManagementPage() {
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                        <Button aria-haspopup="true" size="icon" variant="ghost" disabled={loadingUserId === user.uid}>
                           <MoreHorizontal className="h-4 w-4" />
                           <span className="sr-only">Toggle menu</span>
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem>{user.status === 'active' ? 'Suspend' : 'Activate'}</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                        <DropdownMenuItem disabled>Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdateStatus(user)}>
+                          {loadingUserId === user.uid ? 'Updating...' : (user.status === 'active' ? 'Suspend' : 'Activate')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive" disabled>Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

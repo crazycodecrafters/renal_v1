@@ -18,18 +18,23 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FileDown } from "lucide-react";
-
-const mockAuditLogs = [
-    { id: 'log_1', actor: 'Dr. Ellie Sattler', action: 'approve_inference', target: 'inf_123', timestamp: '2m ago', status: 'success'},
-    { id: 'log_2', actor: 'System', action: 'create_alert', target: 'alert_456', timestamp: '15m ago', status: 'success'},
-    { id: 'log_3', actor: 'Nurse John Hammond', action: 'update_session', target: 'sess_789', timestamp: '45m ago', status: 'success'},
-    { id: 'log_4', actor: 'patient@apollo.com', action: 'create_session', target: 'sess_101', timestamp: '1h ago', status: 'success'},
-    { id: 'log_5', actor: 'admin@apollo.com', action: 'suspend_user', target: 'user_xyz', timestamp: '3h ago', status: 'success'},
-    { id: 'log_6', actor: 'Dr. Ian Malcolm', action: 'call_gemini_risk_assessment', target: 'sess_abc', timestamp: '5h ago', status: 'failure'},
-];
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, orderBy, query } from "firebase/firestore";
+import type { ComplianceLog } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDistanceToNow } from "date-fns";
 
 
 export default function CompliancePage() {
+  const firestore = useFirestore();
+
+  const auditLogsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'audit_logs'), orderBy('timestamp', 'desc'));
+  }, [firestore]);
+
+  const { data: auditLogs, isLoading } = useCollection<ComplianceLog>(auditLogsQuery);
+
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
        <Card>
@@ -57,14 +62,23 @@ export default function CompliancePage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {mockAuditLogs.map(log => (
+                    {isLoading && Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-28" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                        </TableRow>
+                    ))}
+                    {auditLogs?.map(log => (
                         <TableRow key={log.id}>
-                            <TableCell className="text-muted-foreground">{log.timestamp}</TableCell>
+                            <TableCell className="text-muted-foreground">{formatDistanceToNow(new Date(log.timestamp), { addSuffix: true })}</TableCell>
                             <TableCell className="font-medium">{log.actor}</TableCell>
                             <TableCell>
                                 <Badge variant="secondary">{log.action}</Badge>
                             </TableCell>
-                             <TableCell className="font-mono text-xs">{log.target}</TableCell>
+                             <TableCell className="font-mono text-xs">{log.targetId}</TableCell>
                             <TableCell>
                                  <Badge variant={log.status === 'success' ? 'default' : 'destructive'} className={log.status === 'success' ? 'bg-green-100 text-green-800' : ''}>
                                     {log.status}
@@ -72,6 +86,13 @@ export default function CompliancePage() {
                             </TableCell>
                         </TableRow>
                     ))}
+                     {!isLoading && auditLogs?.length === 0 && (
+                        <TableRow>
+                            <TableCell colSpan={5} className="h-24 text-center">
+                                No audit logs found.
+                            </TableCell>
+                        </TableRow>
+                    )}
                 </TableBody>
             </Table>
         </CardContent>

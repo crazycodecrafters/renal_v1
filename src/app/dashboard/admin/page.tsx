@@ -2,8 +2,8 @@
 
 import { StatCard } from "@/components/dashboard/stat-card";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection } from "firebase/firestore";
-import { User, Alert, TreatmentSession, AIInference } from "@/lib/types";
+import { collection, orderBy, query } from "firebase/firestore";
+import { User, Alert, AIInference, ComplianceLog } from "@/lib/types";
 import { BriefcaseMedical, Users, Bot, ShieldCheck, Activity } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { formatDistanceToNow } from "date-fns";
 
 export default function AdminDashboard() {
   const firestore = useFirestore();
@@ -24,17 +25,19 @@ export default function AdminDashboard() {
   const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
   const alertsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'alerts') : null, [firestore]);
   const inferencesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'ai_inferences') : null, [firestore]);
+  const auditLogsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'audit_logs'), orderBy('timestamp', 'desc')) : null, [firestore]);
   
   const { data: users, isLoading: usersLoading } = useCollection<User>(usersQuery);
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
   const { data: inferences, isLoading: inferencesLoading } = useCollection<AIInference>(inferencesQuery);
+  const { data: auditLogs, isLoading: auditLogsLoading } = useCollection<ComplianceLog>(auditLogsQuery);
 
   const patientCount = users?.filter(u => u.role === 'patient').length || 0;
   const clinicianCount = users?.filter(u => u.role === 'doctor' || u.role === 'nurse').length || 0;
   const openAlerts = alerts?.filter(a => a.status === 'open').length || 0;
   const pendingReviews = inferences?.filter((i: any) => i.status === 'pending_review').length || 0;
   
-  const isLoading = usersLoading || alertsLoading || inferencesLoading;
+  const isLoading = usersLoading || alertsLoading || inferencesLoading || auditLogsLoading;
 
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
@@ -62,32 +65,33 @@ export default function AdminDashboard() {
                  <Table>
                     <TableHeader>
                         <TableRow>
-                        <TableHead>Type</TableHead>
                         <TableHead>Action</TableHead>
-                        <TableHead>User</TableHead>
+                        <TableHead>Actor</TableHead>
                         <TableHead>Time</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {/* This would be populated by an `audit_logs` collection */}
-                        <TableRow>
-                            <TableCell><Badge variant="secondary">SESSION</Badge></TableCell>
-                            <TableCell className="font-medium">Session Completed</TableCell>
-                            <TableCell className="text-muted-foreground">Dr. Alan Grant</TableCell>
-                            <TableCell className="text-muted-foreground">5m ago</TableCell>
-                        </TableRow>
-                         <TableRow>
-                            <TableCell><Badge variant="destructive">ALERT</Badge></TableCell>
-                            <TableCell className="font-medium">Critical Alert Triggered</TableCell>
-                            <TableCell className="text-muted-foreground">System</TableCell>
-                            <TableCell className="text-muted-foreground">12m ago</TableCell>
-                        </TableRow>
-                         <TableRow>
-                            <TableCell><Badge className="bg-blue-100 text-blue-800">USER</Badge></TableCell>
-                            <TableCell className="font-medium">User Suspended</TableCell>
-                            <TableCell className="text-muted-foreground">admin@apollo.com</TableCell>
-                            <TableCell className="text-muted-foreground">1h ago</TableCell>
-                        </TableRow>
+                        {isLoading && Array.from({length: 3}).map((_, i) => (
+                           <TableRow key={i}>
+                                <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                            </TableRow>
+                        ))}
+                        {auditLogs?.slice(0,5).map(log => (
+                            <TableRow key={log.id}>
+                                <TableCell><Badge variant="secondary">{log.action}</Badge></TableCell>
+                                <TableCell className="font-medium">{log.actor}</TableCell>
+                                <TableCell className="text-muted-foreground">{formatDistanceToNow(new Date(log.timestamp), { addSuffix: true })}</TableCell>
+                            </TableRow>
+                        ))}
+                        {!isLoading && auditLogs?.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={3} className="h-24 text-center">
+                                    No recent system activity.
+                                </TableCell>
+                            </TableRow>
+                        )}
                     </TableBody>
                 </Table>
             </CardContent>

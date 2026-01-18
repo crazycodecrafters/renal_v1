@@ -3,7 +3,7 @@
 import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -255,4 +255,48 @@ export function logSymptom(firestore: Firestore, patientId: string, symptomData:
             errorEmitter.emit('permission-error', permissionError);
             throw serverError;
         });
+}
+
+
+/**
+ * Updates a user's status.
+ */
+export function updateUserStatus(firestore: Firestore, userId: string, status: 'active' | 'inactive' | 'suspended') {
+  const docRef = doc(firestore, 'users', userId);
+  const dataToUpdate = { status };
+
+  return updateDoc(docRef, dataToUpdate)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: dataToUpdate,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
+}
+
+/**
+ * Updates an alert's status.
+ */
+export function updateAlertStatus(firestore: Firestore, alertId: string, status: 'acknowledged' | 'resolved', userId: string) {
+  const docRef = doc(firestore, 'alerts', alertId);
+  const dataToUpdate: any = { status };
+
+  if (status === 'acknowledged') {
+    dataToUpdate.acknowledgedBy = userId;
+    dataToUpdate.acknowledgedAt = new Date().toISOString();
+  }
+
+  return updateDoc(docRef, dataToUpdate)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: dataToUpdate,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
 }

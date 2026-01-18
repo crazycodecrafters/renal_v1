@@ -98,7 +98,7 @@ export interface FluidIntake {
   entryId: string;
   patientId: string;
   date: string; // ISO String
-  items: { type: 'water' | 'juice' | 'food'; quantity: number; unit: 'ml'; time: string }[];
+  items: { type: 'water' | 'juice' | 'food' | 'other'; quantity: number; unit: 'ml'; time: string }[];
   totalMl: number;
   createdAt: string; // ISO String
 }
@@ -182,12 +182,15 @@ export interface ComplianceLog {
     id: string;
     logId: string;
     type: string;
+    actor: string;
     userId?: string;
     patientId?: string;
     action: string;
+    targetId?: string;
     details?: any;
     timestamp: string; // ISO String
     complianceStatus: 'compliant' | 'violation' | 'review_needed';
+    status: 'success' | 'failure';
     reviewedBy?: string;
     reviewedAt?: string; // ISO String
 }
