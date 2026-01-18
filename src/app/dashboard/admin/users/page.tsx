@@ -26,7 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MoreHorizontal } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
 import { collection } from "firebase/firestore";
 import { User } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +37,7 @@ import { useState } from "react";
 
 export default function UserManagementPage() {
   const firestore = useFirestore();
+  const { user: adminUser } = useAuth();
   const { toast } = useToast();
   const [loadingUserId, setLoadingUserId] = useState<string | null>(null);
 
@@ -48,11 +49,11 @@ export default function UserManagementPage() {
   const { data: users, isLoading } = useCollection<User>(usersQuery);
 
   const handleUpdateStatus = async (user: User) => {
-    if (!firestore) return;
+    if (!firestore || !adminUser) return;
     const newStatus = user.status === 'active' ? 'suspended' : 'active';
     setLoadingUserId(user.uid);
     try {
-      await updateUserStatus(firestore, user.uid, newStatus);
+      await updateUserStatus(firestore, adminUser.uid, user.uid, newStatus);
       toast({
         title: "User Updated",
         description: `${user.profile.firstName} ${user.profile.lastName}'s status has been set to ${newStatus}.`,

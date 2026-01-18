@@ -10,13 +10,30 @@ import { DashboardHeader } from '@/components/dashboard/header';
 import { Toaster } from '@/components/ui/toaster';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { useIdleTimeout } from '@/hooks/use-idle-timeout';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading: isAuthLoading } = useUser();
   const router = useRouter();
+  const { toast } = useToast();
   const isMobile = useIsMobile();
   const firestore = useFirestore();
   const auth = useAuth();
+  const [showIdleAlert, setShowIdleAlert] = React.useState(false);
+
+  const handleLogout = React.useCallback(async () => {
+    if (!auth) {
+      console.error("Auth service is not available for logout.");
+      return;
+    }
+    await auth.signOut();
+    router.push('/');
+    toast({ title: "Logged Out", description: "You have been logged out due to inactivity." });
+  }, [auth, router, toast]);
+
+  useIdleTimeout(handleLogout, 900); // 15 minutes
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -32,16 +49,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [user, isAuthLoading, router]);
 
   const isLoading = isAuthLoading || isProfileLoading;
-
-  const handleLogout = React.useCallback(async () => {
-    if (!auth) {
-      console.error("Auth service is not available for logout.");
-      return;
-    }
-    await auth.signOut();
-    router.push('/');
-  }, [auth, router]);
-
 
   if (isLoading || !userProfile) {
     return (
