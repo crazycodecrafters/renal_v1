@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Card,
   CardContent,
@@ -22,25 +24,36 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal } from "lucide-react";
-import { users } from "@/lib/mock-data";
+import { MoreHorizontal, Users, BriefcaseMedical, Stethoscope } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { Users, BriefcaseMedical, Stethoscope } from "lucide-react";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection } from "firebase/firestore";
+import { User } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminDashboard() {
-  const activeUsers = users.filter(u => u.status === 'active').length;
-  const patientCount = users.filter(u => u.role === 'patient').length;
-  const clinicianCount = users.filter(u => u.role === 'doctor' || u.role === 'nurse').length;
+  const firestore = useFirestore();
+
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+
+  const { data: users, isLoading } = useCollection<User>(usersQuery);
+
+  const activeUsers = users?.filter(u => u.status === 'active').length || 0;
+  const patientCount = users?.filter(u => u.role === 'patient').length || 0;
+  const clinicianCount = users?.filter(u => u.role === 'doctor' || u.role === 'nurse').length || 0;
   
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Admin Dashboard</h1>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <StatCard title="Active Users" value={activeUsers.toString()} icon={Users} description={`${(activeUsers / users.length * 100).toFixed(0)}% of total users`} />
-        <StatCard title="Patients" value={patientCount.toString()} icon={BriefcaseMedical} description="Total patients enrolled" />
-        <StatCard title="Clinicians" value={clinicianCount.toString()} icon={Stethoscope} description="Doctors and Nurses" />
+        <StatCard title="Active Users" value={isLoading ? '...' : activeUsers.toString()} icon={Users} description={!isLoading && users ? `${((activeUsers / users.length) * 100).toFixed(0)}% of total users` : '...'} />
+        <StatCard title="Patients" value={isLoading ? '...' : patientCount.toString()} icon={BriefcaseMedical} description="Total patients enrolled" />
+        <StatCard title="Clinicians" value={isLoading ? '...' : clinicianCount.toString()} icon={Stethoscope} description="Doctors and Nurses" />
       </div>
 
       <Card>
@@ -62,7 +75,16 @@ export default function AdminDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.map((user) => (
+              {isLoading && Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-10 w-48" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-16" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-24" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                </TableRow>
+              ))}
+              {users?.map((user) => (
                 <TableRow key={user.uid}>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">

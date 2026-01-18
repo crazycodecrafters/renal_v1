@@ -1,28 +1,81 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    function isSignedIn() { return request.auth != null; }
+    function getUserData() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function getUserRole() { return getUserData().role; }
+    function isAdmin() { return getUserRole() == 'admin'; }
+    function isDoctor() { return getUserRole() == 'doctor'; }
+    function isNurse() { return getUserRole() == 'nurse'; }
+    function isPatient() { return getUserRole() == 'patient'; }
+    function isOwnUser(userId) { return request.auth.uid == userId; }
+    function isClinician() { return isDoctor() || isNurse() || isAdmin(); }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
+    // Users collection
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isOwner(userId);
+      allow read: if isSignedIn() && (isAdmin() || isOwnUser(userId) || isClinician());
+      allow create: if request.auth != null && isOwnUser(userId);
+      allow update: if isSignedIn() && (isAdmin() || isOwnUser(userId));
+      allow delete: if isAdmin();
     }
 
-    match /treatmentSessions/{sessionId} {
-      allow read: if isSignedIn();
-      allow write: if isOwner(resource.data.patientId);
+    // Treatment sessions
+    match /treatment_sessions/{sessionId} {
+      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || (isPatient() && resource.data.status == 'draft'));
+      allow delete: if isAdmin();
     }
 
+    // Medications
+    match /medications/{medId} {
+      allow create: if isSignedIn() && (isDoctor() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || isDoctor());
+      allow delete: if isAdmin();
+    }
+
+    // Fluid intake
+    match /fluid_intake/{entryId} {
+      allow create: if isSignedIn() && (isPatient() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isOwnUser(resource.data.patientId) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Symptoms
+    match /symptoms/{entryId} {
+      allow create: if isSignedIn() && (isPatient() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isOwnUser(resource.data.patientId) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Alerts
     match /alerts/{alertId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow create: if isSignedIn() && (isClinician() || request.auth.uid == 'system');
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || isClinician());
+      allow delete: if isAdmin();
     }
+
+    // Audit logs (append-only)
+    match /audit_logs/{logId} {
+      allow create: if isSignedIn();
+      allow read: if isSignedIn() && (isAdmin() || isClinician());
+      allow update, delete: if false;
+    }
+
+    // Consents
+    match /consents/{consentId} {
+      allow create: if isSignedIn() && (isPatient() || isDoctor() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || isDoctor() || isOwnUser(resource.data.patientId));
+      allow delete: if isAdmin();
+    }
+
+    // Fallback deny
+    match /{document=**} { allow read, write: if false; }
   }
 }

@@ -7,7 +7,7 @@
       "properties": {
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
-        "dateOfBirth": { "type": "string", "format": "date" },
+        "dateOfBirth": { "type": "string", "format": "date-time" },
         "gender": { "type": "string", "enum": ["M", "F", "Other"] },
         "profileImageUrl": { "type": "string", "format": "uri" }
       },
@@ -20,6 +20,7 @@
       "properties": {
         "uid": { "type": "string" },
         "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
         "role": { "type": "string", "enum": ["patient", "nurse", "doctor", "admin"] },
         "profile": { "$ref": "#/entities/UserProfile" },
         "clinic": {
@@ -27,12 +28,23 @@
           "properties": {
             "clinicId": { "type": "string" },
             "clinicName": { "type": "string" }
+          },
+          "required": ["clinicId", "clinicName"]
+        },
+        "consents": {
+          "type": "object",
+          "properties": {
+            "imageAnalysis": { "type": "boolean" },
+            "aiUse": { "type": "boolean" },
+            "dataSharing": { "type": "boolean" }
           }
         },
-        "status": { "type": "string", "enum": ["active", "inactive", "suspended"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "mfaEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "inactive", "suspended"] }
       },
-      "required": ["uid", "email", "role", "profile", "clinic", "status", "createdAt"]
+      "required": ["uid", "email", "role", "profile", "clinic", "createdAt", "status"]
     },
     "TreatmentSession": {
         "title": "Treatment Session",
@@ -44,39 +56,200 @@
             "clinicId": {"type": "string"},
             "date": {"type": "string", "format": "date-time"},
             "durationMinutes": {"type": "number"},
-            "status": {"type": "string", "enum": ["draft", "pending_review", "approved", "completed"]}
+            "bloodFlowRate": { "type": "number" },
+            "ultrafiltrationRate": { "type": "number" },
+            "dialysateTemperature": { "type": "number" },
+            "pre": { "$ref": "#/entities/Vitals" },
+            "post": { "$ref": "#/entities/Vitals" },
+            "accessSite": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "enum": ["AVF", "AVG", "Catheter"] },
+                "symptoms": { "type": "array", "items": { "type": "string" } },
+                "imageUrls": { "type": "array", "items": { "type": "string", "format": "uri" } },
+                "notes": { "type": "string" }
+              }
+            },
+            "complications": { "type": "array", "items": { "type": "string" } },
+            "medications": { 
+              "type": "array", 
+              "items": { 
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "dose": { "type": "string" },
+                  "time": { "type": "string", "format": "date-time" }
+                }
+              }
+            },
+            "fluidRemoved": { "type": "number" },
+            "createdBy": { "type": "string" },
+            "approvedBy": { "type": "string" },
+            "status": {"type": "string", "enum": ["draft", "pending_review", "approved", "completed"]},
+            "createdAt": { "type": "string", "format": "date-time" }
         },
-        "required": ["sessionId", "patientId", "clinicId", "date", "status"]
+        "required": ["sessionId", "patientId", "clinicId", "date", "status", "createdBy", "createdAt"]
+    },
+    "Vitals": {
+      "title": "Vitals",
+      "type": "object",
+      "properties": {
+        "weightKg": { "type": "number" },
+        "bp": { 
+          "type": "object",
+          "properties": {
+            "systolic": { "type": "number" },
+            "diastolic": { "type": "number" }
+          },
+          "required": ["systolic", "diastolic"]
+        },
+        "pulse": { "type": "number" },
+        "temperature": { "type": "number" }
+      },
+      "required": ["weightKg", "bp", "pulse", "temperature"]
+    },
+    "Medication": {
+      "title": "Medication",
+      "type": "object",
+      "properties": {
+        "medicationId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "name": { "type": "string" },
+        "dose": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "as_needed"] },
+        "prescribedBy": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "sideEffects": { "type": "array", "items": { "type": "string" } },
+        "adherenceRate": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["medicationId", "patientId", "name", "dose", "frequency", "prescribedBy", "startDate", "createdAt"]
+    },
+    "FluidIntake": {
+      "title": "Fluid Intake",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["water", "juice", "food"] },
+              "quantity": { "type": "number" },
+              "unit": { "type": "string", "enum": ["ml"] },
+              "time": { "type": "string", "format": "date-time" }
+            },
+            "required": ["type", "quantity", "unit", "time"]
+          }
+        },
+        "totalMl": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryId", "patientId", "date", "totalMl", "createdAt"]
+    },
+    "SymptomLog": {
+      "title": "Symptom Log",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "symptoms": { "type": "array", "items": { "type": "string" } },
+        "severity": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryId", "patientId", "date", "symptoms", "severity", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "actor": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string" },
+        "changes": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "ipAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["success", "failure"] }
+      },
+      "required": ["logId", "actor", "action", "timestamp", "status"]
     },
     "Alert": {
-        "title": "Alert",
-        "description": "A clinical alert for a patient.",
-        "type": "object",
-        "properties": {
-            "alertId": {"type": "string"},
-            "patientId": {"type": "string"},
-            "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
-            "message": {"type": "string"},
-            "status": {"type": "string", "enum": ["open", "acknowledged", "resolved"]}
-        },
-        "required": ["alertId", "patientId", "severity", "message", "status"]
+      "title": "Alert",
+      "description": "A clinical alert for a patient.",
+      "type": "object",
+      "properties": {
+          "alertId": {"type": "string"},
+          "patientId": {"type": "string"},
+          "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+          "code": { "type": "string", "enum": ["WEIGHT_GAIN", "HYPERKALEMIA", "HYPOTENSION", "MISSED_MED", "BP_ABNORMAL"] },
+          "message": {"type": "string"},
+          "status": {"type": "string", "enum": ["open", "acknowledged", "resolved"]},
+          "acknowledgedBy": { "type": "string" },
+          "acknowledgedAt": { "type": "string", "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "createdBy": { "type": "string" }
+      },
+      "required": ["alertId", "patientId", "severity", "message", "status", "createdAt", "createdBy"]
+    },
+    "Consent": {
+      "title": "Consent",
+      "type": "object",
+      "properties": {
+        "consentId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "type": { "type": "string", "enum": ["image_analysis", "ai_use", "data_sharing", "research"] },
+        "granted": { "type": "boolean" },
+        "grantedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "grantedBy": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["consentId", "patientId", "type", "granted", "grantedAt", "grantedBy"]
     }
   },
   "auth": {
-    "providers": ["email"]
+    "providers": ["email", "phone"]
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
       "description": "User documents."
     },
-    "/treatmentSessions/{sessionId}": {
+    "/treatment_sessions/{sessionId}": {
         "schema": { "$ref": "#/entities/TreatmentSession" },
         "description": "Dialysis treatment session records."
+    },
+    "/medications/{medicationId}": {
+      "schema": { "$ref": "#/entities/Medication" },
+      "description": "Medication records."
+    },
+    "/fluid_intake/{entryId}": {
+      "schema": { "$ref": "#/entities/FluidIntake" },
+      "description": "Fluid intake records."
+    },
+    "/symptoms/{entryId}": {
+      "schema": { "$ref": "#/entities/SymptomLog" },
+      "description": "Symptom logs."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit logs."
     },
     "/alerts/{alertId}": {
         "schema": { "$ref": "#/entities/Alert" },
         "description": "Patient alerts."
+    },
+    "/consents/{consentId}": {
+      "schema": { "$ref": "#/entities/Consent" },
+      "description": "Patient consents."
     }
   }
 }

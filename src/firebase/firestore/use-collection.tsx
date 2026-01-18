@@ -7,32 +7,36 @@ import {
   DocumentData,
   SnapshotOptions,
   FirestoreError,
+  QuerySnapshot,
 } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
+// A modified version of the default useCollection hook to include document IDs
 export function useCollection<T>(
   query: Query<T> | null,
   options?: SnapshotOptions
 ) {
   const firestore = useFirestore();
-  const [data, setData] = useState<T[] | null>(null);
+  const [data, setData] = useState<(T & { id: string })[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
     if (!firestore || !query) {
+      setData(null);
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     const unsubscribe = onSnapshot(
       query,
-      (snapshot) => {
-        const result: T[] = [];
+      (snapshot: QuerySnapshot<T>) => {
+        const result: (T & { id: string })[] = [];
         snapshot.forEach((doc) => {
-          result.push(doc.data(options));
+          result.push({ ...doc.data(options), id: doc.id });
         });
         setData(result);
         setIsLoading(false);
@@ -40,19 +44,21 @@ export function useCollection<T>(
       },
       (err) => {
         if (err.code === 'permission-denied') {
-          errorEmitter.emit(
-            'permission-error',
-            new FirestorePermissionError({ path: query.path, operation: 'list' })
-          );
+          const permissionError = new FirestorePermissionError({
+            path: (query as any)._query.path.segments.join('/'),
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
         }
         setError(err);
         setIsLoading(false);
-        console.error(`Error fetching collection at ${query.path}:`, err);
+        console.error(`Error fetching collection:`, err);
       }
     );
 
     return () => unsubscribe();
-  }, [firestore, query, options]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firestore, query]); // options is intentionally left out, as it's not stable
 
   return { data, isLoading, error };
 }

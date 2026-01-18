@@ -1,35 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserRole } from '@/lib/types';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import type { User } from '@/lib/types';
+
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, isLoading: isAuthLoading } = useUser();
+  const firestore = useFirestore();
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<User>(userDocRef);
 
   useEffect(() => {
-    const role = localStorage.getItem('userRole') as UserRole;
-    if (role) {
-      router.replace(`/dashboard/${role}`);
-    } else {
-      router.replace('/');
+    if (isAuthLoading || isProfileLoading) {
+      return; // Wait for loading to complete
     }
-  }, [router]);
 
-  // Keep loading screen until redirect happens
-  useEffect(() => {
-    const timer = setTimeout(() => {
-        setIsLoading(false);
-        // If still here after timeout, redirect to login
-        if (!localStorage.getItem('userRole')) {
-            router.replace('/');
-        }
-    }, 5000); // 5 second timeout as a fallback
-
-    return () => clearTimeout(timer);
-  }, [router]);
-
+    if (!user || !userProfile) {
+      router.replace('/login');
+    } else {
+      router.replace(`/dashboard/${userProfile.role}`);
+    }
+  }, [user, userProfile, isAuthLoading, isProfileLoading, router]);
 
   return (
      <div className="flex h-screen w-full items-center justify-center bg-background">

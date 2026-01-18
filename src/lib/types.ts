@@ -3,7 +3,7 @@ export type UserRole = 'patient' | 'nurse' | 'doctor' | 'admin';
 export interface UserProfile {
   firstName: string;
   lastName: string;
-  dateOfBirth: string; // Using string for simplicity, can be Date object
+  dateOfBirth: string; // ISO String
   gender: 'M' | 'F' | 'Other';
   profileImageUrl: string;
 }
@@ -19,12 +19,10 @@ export interface User {
     imageAnalysis: boolean;
     aiUse: boolean;
     dataSharing: boolean;
-    grantedAt: string;
-    grantedBy: string;
   };
   mfaEnabled?: boolean;
-  createdAt: string;
-  lastLogin?: string;
+  createdAt: string; // ISO String
+  lastLogin?: string; // ISO String
   status: 'active' | 'inactive' | 'suspended';
 }
 
@@ -44,7 +42,7 @@ export interface TreatmentSession {
   sessionId: string;
   patientId: string;
   clinicId: string;
-  date: string;
+  date: string; // ISO String
   durationMinutes: number;
   bloodFlowRate: number;
   ultrafiltrationRate: number;
@@ -63,7 +61,7 @@ export interface TreatmentSession {
   createdBy: string;
   approvedBy?: string;
   status: 'draft' | 'pending_review' | 'approved' | 'completed';
-  createdAt: string;
+  createdAt: string; // ISO String
 }
 
 export interface Medication {
@@ -73,30 +71,30 @@ export interface Medication {
   dose: string;
   frequency: 'daily' | 'weekly' | 'as_needed';
   prescribedBy: string;
-  startDate: string;
-  endDate?: string;
+  startDate: string; // ISO String
+  endDate?: string; // ISO String
   sideEffects?: string[];
   adherenceRate?: number;
-  createdAt: string;
+  createdAt: string; // ISO String
 }
 
 export interface FluidIntake {
   entryId: string;
   patientId: string;
-  date: string;
+  date: string; // ISO String
   items: { type: 'water' | 'juice' | 'food'; quantity: number; unit: 'ml'; time: string }[];
   totalMl: number;
-  createdAt: string;
+  createdAt: string; // ISO String
 }
 
 export interface SymptomLog {
   entryId: string;
   patientId: string;
-  date: string;
+  date: string; // ISO String
   symptoms: string[];
   severity: number; // 1-10
   notes?: string;
-  createdAt: string;
+  createdAt: string; // ISO String
 }
 
 export interface Alert {
@@ -107,10 +105,9 @@ export interface Alert {
   message: string;
   status: 'open' | 'acknowledged' | 'resolved';
   acknowledgedBy?: string;
-  acknowledgedAt?: string;
-  createdAt: string;
-  createdBy: 'system' | string;
-  patient?: User;
+  acknowledgedAt?: string; // ISO String
+  createdAt: string; // ISO String
+  createdBy: 'system' | string; // user id or 'system'
 }
 
 export interface AIInference {

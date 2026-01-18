@@ -1,10 +1,12 @@
 'use server';
 
 import { aiPoweredRiskAssessment, AIPoweredRiskAssessmentInput, AIPoweredRiskAssessmentOutput } from '@/ai/flows/ai-powered-risk-assessment';
-import { treatmentSessions, users } from '@/lib/mock-data';
 import { TreatmentSession, User } from '@/lib/types';
 import { z } from 'zod';
 
+// This function is temporarily disabled as it depends on mock data.
+// It will be re-enabled in a future phase with live data from Firestore.
+/*
 const calculateAge = (dob: string): number => {
     const birthDate = new Date(dob);
     const today = new Date();
@@ -27,7 +29,7 @@ export async function runRiskAssessment(
 ): Promise<{
     status: 'success' | 'error';
     message?: string;
-    data?: AIPoweredRiskAssessmentOutput;
+    data?: AIPoweredRisk-assessmentOutput;
 }> {
 
   const validatedFields = actionSchema.safeParse({
@@ -43,9 +45,11 @@ export async function runRiskAssessment(
   }
 
   const { patientId, sessionId } = validatedFields.data;
+  
+  // TODO: Fetch patient and session from Firestore
 
-  const patient = users.find(p => p.uid === patientId && p.role === 'patient') as User | undefined;
-  const session = treatmentSessions.find(s => s.sessionId === sessionId) as TreatmentSession | undefined;
+  const patient = {} as User; // Replace with Firestore fetch
+  const session = {} as TreatmentSession; // Replace with Firestore fetch
 
   if (!patient || !session) {
     return {
@@ -81,3 +85,4 @@ export async function runRiskAssessment(
     };
   }
 }
+*/
