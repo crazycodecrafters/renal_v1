@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "A user's profile information.",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "dateOfBirth": { "type": "string", "format": "date" },
+        "gender": { "type": "string", "enum": ["M", "F", "Other"] },
+        "profileImageUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["firstName", "lastName", "dateOfBirth", "gender"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["patient", "nurse", "doctor", "admin"] },
+        "profile": { "$ref": "#/entities/UserProfile" },
+        "clinic": {
+          "type": "object",
+          "properties": {
+            "clinicId": { "type": "string" },
+            "clinicName": { "type": "string" }
+          }
+        },
+        "status": { "type": "string", "enum": ["active", "inactive", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "profile", "clinic", "status", "createdAt"]
+    },
+    "TreatmentSession": {
+        "title": "Treatment Session",
+        "description": "A record of a dialysis treatment session.",
+        "type": "object",
+        "properties": {
+            "sessionId": {"type": "string"},
+            "patientId": {"type": "string"},
+            "clinicId": {"type": "string"},
+            "date": {"type": "string", "format": "date-time"},
+            "durationMinutes": {"type": "number"},
+            "status": {"type": "string", "enum": ["draft", "pending_review", "approved", "completed"]}
+        },
+        "required": ["sessionId", "patientId", "clinicId", "date", "status"]
+    },
+    "Alert": {
+        "title": "Alert",
+        "description": "A clinical alert for a patient.",
+        "type": "object",
+        "properties": {
+            "alertId": {"type": "string"},
+            "patientId": {"type": "string"},
+            "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+            "message": {"type": "string"},
+            "status": {"type": "string", "enum": ["open", "acknowledged", "resolved"]}
+        },
+        "required": ["alertId", "patientId", "severity", "message", "status"]
+    }
+  },
+  "auth": {
+    "providers": ["email"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User documents."
+    },
+    "/treatmentSessions/{sessionId}": {
+        "schema": { "$ref": "#/entities/TreatmentSession" },
+        "description": "Dialysis treatment session records."
+    },
+    "/alerts/{alertId}": {
+        "schema": { "$ref": "#/entities/Alert" },
+        "description": "Patient alerts."
+    }
+  }
+}
