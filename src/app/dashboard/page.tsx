@@ -25,7 +25,7 @@ export default function DashboardPage() {
     }
 
     if (!user || !userProfile) {
-      router.replace('/login');
+      router.replace('/');
     } else {
       router.replace(`/dashboard/${userProfile.role}`);
     }

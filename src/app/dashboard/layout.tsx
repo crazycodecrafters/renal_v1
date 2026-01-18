@@ -27,7 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   React.useEffect(() => {
     if (!isAuthLoading && !user) {
-      router.replace('/login');
+      router.replace('/');
     }
   }, [user, isAuthLoading, router]);
 
@@ -39,7 +39,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return;
     }
     await auth.signOut();
-    router.push('/login');
+    router.push('/');
   }, [auth, router]);
 
 
