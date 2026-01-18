@@ -5,6 +5,7 @@ export interface UserProfile {
   lastName: string;
   dateOfBirth: string; // ISO String
   gender: 'M' | 'F' | 'Other';
+  phone?: string;
   profileImageUrl: string;
   comorbidities?: string[];
 }
@@ -13,7 +14,6 @@ export interface User {
   id: string; // Add id to make it compatible with useCollection
   uid: string;
   email: string;
-  phone?: string;
   role: UserRole;
   profile: UserProfile;
   clinic: { clinicId: string; clinicName: string };

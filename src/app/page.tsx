@@ -12,11 +12,16 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Calendar as CalendarIcon } from 'lucide-react';
 import { createUserProfile } from '@/firebase/firestore/writes';
 import type { User, UserRole } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Textarea } from '@/components/ui/textarea';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 
 function DashboardSelectionCard({ user, onLogout }: { user: User; onLogout: () => void }) {
@@ -80,6 +85,10 @@ export default function Page() {
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState<Date>();
+  const [gender, setGender] = useState<'M' | 'F' | 'Other'>('M');
+  const [comorbidities, setComorbidities] = useState('');
   const [role, setRole] = useState<UserRole>('patient');
 
   const [error, setError] = useState<string | null>(null);
@@ -98,10 +107,23 @@ export default function Page() {
     try {
       let userId: string;
       if (isSignUp) {
+        if (!dateOfBirth) {
+            setError('Please provide your date of birth.');
+            setIsLoading(false);
+            return;
+        }
         // Sign up logic
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         userId = userCredential.user.uid;
-        await createUserProfile(firestore, userCredential.user, { firstName, lastName, role });
+        await createUserProfile(firestore, userCredential.user, { 
+            firstName, 
+            lastName, 
+            role,
+            dateOfBirth: dateOfBirth.toISOString(),
+            gender,
+            phone,
+            comorbidities: comorbidities.split(',').map(s => s.trim()).filter(s => s.length > 0)
+        });
         
         toast({
           title: 'Sign Up Successful',
@@ -214,23 +236,67 @@ export default function Page() {
                     {isSignUp && (
                     <>
                         <div className="flex gap-4">
-                        <div className="space-y-2 flex-1">
-                            <Label htmlFor="firstName">First Name</Label>
-                            <Input id="firstName" required value={firstName} onChange={(e) => setFirstName(e.target.value)} disabled={isLoading} />
-                        </div>
-                        <div className="space-y-2 flex-1">
-                            <Label htmlFor="lastName">Last Name</Label>
-                            <Input id="lastName" required value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={isLoading} />
-                        </div>
+                            <div className="space-y-2 flex-1">
+                                <Label htmlFor="firstName">First Name</Label>
+                                <Input id="firstName" required value={firstName} onChange={(e) => setFirstName(e.target.value)} disabled={isLoading} />
+                            </div>
+                            <div className="space-y-2 flex-1">
+                                <Label htmlFor="lastName">Last Name</Label>
+                                <Input id="lastName" required value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={isLoading} />
+                            </div>
                         </div>
                         <div className="space-y-2">
-                        <Label>Role</Label>
-                        <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="flex gap-4 pt-1">
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="patient" id="role-patient" /><Label htmlFor="role-patient">Patient</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="nurse" id="role-nurse" /><Label htmlFor="role-nurse">Nurse</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="doctor" id="role-doctor" /><Label htmlFor="role-doctor">Doctor</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="admin" id="role-admin" /><Label htmlFor="role-admin">Admin</Label></div>
-                        </RadioGroup>
+                          <Label htmlFor="phone">Phone Number</Label>
+                          <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={isLoading} />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Date of Birth</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant={"outline"}
+                                className={cn(
+                                  "w-full justify-start text-left font-normal",
+                                  !dateOfBirth && "text-muted-foreground"
+                                )}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {dateOfBirth ? format(dateOfBirth, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar
+                                mode="single"
+                                selected={dateOfBirth}
+                                onSelect={setDateOfBirth}
+                                captionLayout="dropdown-buttons"
+                                fromYear={1920}
+                                toYear={new Date().getFullYear()}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Gender</Label>
+                            <RadioGroup value={gender} onValueChange={(v) => setGender(v as 'M' | 'F' | 'Other')} className="flex gap-4 pt-1">
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="M" id="gender-m" /><Label htmlFor="gender-m">Male</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="F" id="gender-f" /><Label htmlFor="gender-f">Female</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="Other" id="gender-o" /><Label htmlFor="gender-o">Other</Label></div>
+                            </RadioGroup>
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="comorbidities">Comorbidities (comma-separated)</Label>
+                            <Textarea id="comorbidities" placeholder="e.g., Diabetes, Hypertension" value={comorbidities} onChange={(e) => setComorbidities(e.target.value)} disabled={isLoading} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Role</Label>
+                            <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="flex gap-4 pt-1">
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="patient" id="role-patient" /><Label htmlFor="role-patient">Patient</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="nurse" id="role-nurse" /><Label htmlFor="role-nurse">Nurse</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="doctor" id="role-doctor" /><Label htmlFor="role-doctor">Doctor</Label></div>
+                                <div className="flex items-center space-x-2"><RadioGroupItem value="admin" id="role-admin" /><Label htmlFor="role-admin">Admin</Label></div>
+                            </RadioGroup>
                         </div>
                     </>
                     )}

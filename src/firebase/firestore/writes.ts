@@ -97,7 +97,15 @@ export function updateInferenceStatus(
 export function createUserProfile(
   firestore: Firestore,
   userAuth: { uid: string; email: string | null },
-  additionalData: { firstName: string; lastName: string; role: UserRole }
+  additionalData: { 
+    firstName: string; 
+    lastName: string; 
+    role: UserRole;
+    dateOfBirth: string;
+    gender: 'M' | 'F' | 'Other';
+    phone: string;
+    comorbidities: string[];
+  }
 ) {
   const userRef = doc(firestore, 'users', userAuth.uid);
 
@@ -105,14 +113,14 @@ export function createUserProfile(
     uid: userAuth.uid,
     email: userAuth.email || '',
     role: additionalData.role,
-    phone: '', // Add phone number field
     profile: {
       firstName: additionalData.firstName,
       lastName: additionalData.lastName,
-      dateOfBirth: '1990-01-01T00:00:00Z', // Default value
-      gender: 'Other', // Default value
+      dateOfBirth: additionalData.dateOfBirth,
+      gender: additionalData.gender,
+      phone: additionalData.phone,
       profileImageUrl: `https://i.pravatar.cc/150?u=${userAuth.uid}`,
-      comorbidities: [], // Add comorbidities field
+      comorbidities: additionalData.comorbidities,
     },
     clinic: {
       clinicId: 'apollo-main',
