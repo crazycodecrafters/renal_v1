@@ -122,7 +122,7 @@ export default function PatientDashboard() {
             title="Medication Adherence"
             icon={<Pill className="text-muted-foreground" />}
             value="92%"
-            footer={<span className="text-green-600">↑ 5%</span> vs last week}
+            footer={<><span className="text-green-600">↑ 5%</span> vs last week</>}
         />
          <Stat 
             title="Upcoming Appointment"
