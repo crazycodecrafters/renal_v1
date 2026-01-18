@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import Link from "next/link";
 
 const mockSessions = [
     { id: 's1', date: '2024-07-22T14:00:00Z', duration: 240, fluidRemoved: 3.5, status: 'Completed' },
@@ -28,7 +29,9 @@ export default function SessionsPage() {
                 <h1 className="text-3xl font-bold flex items-center gap-2"><HeartPulse /> Treatment Sessions</h1>
                 <p className="text-muted-foreground">View your full history of treatment sessions and detailed reports.</p>
             </div>
-            <Button><Plus className="mr-2 h-4 w-4" /> Log New Session</Button>
+            <Button asChild>
+                <Link href="/dashboard/patient/sessions/new"><Plus className="mr-2 h-4 w-4" /> Log New Session</Link>
+            </Button>
         </div>
       <Card>
         <CardHeader>

@@ -3,7 +3,7 @@
 import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -164,4 +164,31 @@ export function logMedication(firestore: Firestore, patientId: string, medicatio
             errorEmitter.emit('permission-error', permissionError);
             throw serverError;
         });
+}
+
+/**
+ * Creates a new treatment session document logged by a patient.
+ */
+export function createTreatmentSession(firestore: Firestore, patientId: string, sessionData: Omit<TreatmentSession, 'id' | 'sessionId' | 'patientId' | 'status' | 'createdAt' | 'createdBy' | 'approvedBy'>) {
+  const collectionRef = collection(firestore, 'treatment_sessions');
+  
+  const dataToSave: Omit<TreatmentSession, 'id'> = {
+    ...sessionData,
+    sessionId: uuidv4(),
+    patientId: patientId,
+    status: 'pending_review',
+    createdBy: patientId,
+    createdAt: new Date().toISOString(),
+  };
+
+  return addDoc(collectionRef, dataToSave as any) // `any` cast to handle flexible schema
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: collectionRef.path,
+        operation: 'create',
+        requestResourceData: dataToSave,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
 }

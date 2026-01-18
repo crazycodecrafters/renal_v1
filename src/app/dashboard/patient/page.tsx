@@ -194,7 +194,9 @@ export default function PatientDashboard() {
             <h1 className="text-3xl font-bold">{greeting}, {userProfile.profile.firstName}! 👋</h1>
             <p className="text-muted-foreground">Here's an overview of your health today. Your next dialysis session is scheduled for 2:00 PM.</p>
         </div>
-        <Button>Log Today's Session</Button>
+        <Button asChild>
+          <Link href="/dashboard/patient/sessions/new">Log Today's Session</Link>
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
