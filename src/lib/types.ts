@@ -82,6 +82,17 @@ export interface Medication {
   createdAt: string; // ISO String
 }
 
+export interface MedicationLog {
+    id: string;
+    logId: string;
+    patientId: string;
+    medicationId: string;
+    medicationName: string;
+    takenAt: string; // ISO String for when it was logged
+    status: 'taken';
+}
+
+
 export interface FluidIntake {
   id: string; // Add id to make it compatible with useCollection
   entryId: string;

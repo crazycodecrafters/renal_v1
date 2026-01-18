@@ -127,6 +127,20 @@
       },
       "required": ["medicationId", "patientId", "name", "dose", "frequency", "prescribedBy", "startDate", "createdAt"]
     },
+    "MedicationLog": {
+        "title": "Medication Log",
+        "description": "A record of a patient taking a specific medication.",
+        "type": "object",
+        "properties": {
+            "logId": {"type": "string"},
+            "patientId": {"type": "string"},
+            "medicationId": {"type": "string"},
+            "medicationName": {"type": "string"},
+            "takenAt": {"type": "string", "format": "date-time"},
+            "status": {"type": "string", "enum": ["taken"]}
+        },
+        "required": ["logId", "patientId", "medicationId", "takenAt", "status"]
+    },
     "FluidIntake": {
       "title": "Fluid Intake",
       "type": "object",
@@ -335,6 +349,10 @@
     "/medications/{medicationId}": {
       "schema": { "$ref": "#/entities/Medication" },
       "description": "Medication records."
+    },
+    "/medication_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MedicationLog" },
+      "description": "Logs for when a medication is taken."
     },
     "/fluid_intake/{entryId}": {
       "schema": { "$ref": "#/entities/FluidIntake" },

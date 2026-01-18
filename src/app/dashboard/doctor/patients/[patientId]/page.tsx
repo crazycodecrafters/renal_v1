@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User as UserIcon, Cake, BriefcaseMedical } from "lucide-react";
+import { User as UserIcon, Cake, BriefcaseMedical, HeartPulse } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -92,7 +92,7 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
           </Avatar>
           <div>
             <h1 className="text-3xl font-bold">{patient.profile.firstName} {patient.profile.lastName}</h1>
-            <p className="text-muted-foreground flex items-center gap-4">
+            <p className="text-muted-foreground flex items-center gap-4 flex-wrap">
               <span><UserIcon className="inline h-4 w-4 mr-1" />{patient.profile.gender}</span>
               <span><Cake className="inline h-4 w-4 mr-1" />{calculateAge(patient.profile.dateOfBirth)} years old</span>
               <span><BriefcaseMedical className="inline h-4 w-4 mr-1" />{patient.clinic.clinicName}</span>
@@ -101,6 +101,19 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
         </div>
         <Badge variant={patient.status === 'active' ? 'default' : 'secondary'} className={`capitalize text-base ${patient.status === 'active' ? 'bg-green-100 text-green-800' : ''}`}>{patient.status}</Badge>
       </div>
+      
+      {patient.profile.comorbidities && patient.profile.comorbidities.length > 0 && (
+        <Card>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2"><HeartPulse/> Comorbidities</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-wrap gap-2">
+                    {patient.profile.comorbidities.map(c => <Badge key={c} variant="secondary">{c}</Badge>)}
+                </div>
+            </CardContent>
+        </Card>
+      )}
         
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">

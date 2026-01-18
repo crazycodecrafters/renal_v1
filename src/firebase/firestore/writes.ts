@@ -104,12 +104,14 @@ export function createUserProfile(
     uid: userAuth.uid,
     email: userAuth.email || '',
     role: additionalData.role,
+    phone: '', // Add phone number field
     profile: {
       firstName: additionalData.firstName,
       lastName: additionalData.lastName,
       dateOfBirth: '1990-01-01T00:00:00Z', // Default value
       gender: 'Other', // Default value
-      profileImageUrl: `https://i.pravatar.cc/150?u=${userAuth.uid}`
+      profileImageUrl: `https://i.pravatar.cc/150?u=${userAuth.uid}`,
+      comorbidities: [], // Add comorbidities field
     },
     clinic: {
       clinicId: 'apollo-main',
@@ -134,4 +136,32 @@ export function createUserProfile(
       errorEmitter.emit('permission-error', permissionError);
       throw serverError;
     });
+}
+
+
+/**
+ * Logs that a patient has taken a medication.
+ */
+export function logMedication(firestore: Firestore, patientId: string, medicationId: string, medicationName: string) {
+    const collectionRef = collection(firestore, 'medication_logs');
+    
+    const dataToSave = {
+        logId: uuidv4(),
+        patientId,
+        medicationId,
+        medicationName,
+        takenAt: new Date().toISOString(),
+        status: 'taken' as const,
+    };
+
+    return addDoc(collectionRef, dataToSave)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: collectionRef.path,
+                operation: 'create',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError;
+        });
 }

@@ -1,17 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { CheckCircle, Clock, Droplets, HeartPulse, Pill, Calendar, ChevronRight } from "lucide-react";
+import { CheckCircle, Clock, Droplets, HeartPulse, Pill, Calendar, ChevronRight, Check } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { User, TreatmentSession } from '@/lib/types';
+import { User, TreatmentSession, Medication, MedicationLog } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
-import { format } from 'date-fns';
+import { format, startOfDay, endOfDay } from 'date-fns';
 import Link from 'next/link';
+import { logMedication } from '@/firebase/firestore/writes';
+import { useToast } from '@/hooks/use-toast';
 
 const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
     <Card>
@@ -28,11 +29,30 @@ const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: st
             </div>
         </CardContent>
     </Card>
-)
+);
+
+const MedicationItem = ({ medication, isTaken, onTake }: { medication: Medication, isTaken: boolean, onTake: (medicationId: string, medicationName: string) => void }) => {
+    return (
+        <div className={`flex items-start gap-3 p-3 rounded-lg border ${isTaken ? 'bg-green-50 border-green-200' : ''}`}>
+            {isTaken ? <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" /> : <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />}
+            <div className="flex-1">
+                <p className="font-medium">{medication.name} {medication.dose}</p>
+                <p className="text-xs text-muted-foreground">Scheduled: 8:00 AM {isTaken ? `• Taken at 8:05 AM` : ''}</p>
+            </div>
+            {!isTaken && (
+                <Button size="sm" onClick={() => onTake(medication.id, medication.name)}>
+                    <Check className="mr-2 h-4 w-4" /> Take
+                </Button>
+            )}
+        </div>
+    );
+};
+
 
 export default function PatientDashboard() {
   const { user } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
   const [greeting, setGreeting] = useState('Good day');
 
   useEffect(() => {
@@ -59,9 +79,55 @@ export default function PatientDashboard() {
     );
   }, [firestore, user]);
 
-  const { data: sessions, isLoading: isSessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
+  const medicationsQuery = useMemoFirebase(() => {
+      if (!firestore || !user) return null;
+      return query(
+          collection(firestore, 'medications'),
+          where('patientId', '==', user.uid)
+      );
+  }, [firestore, user]);
 
-  if (isUserLoading || isSessionsLoading || !userProfile) {
+  const medicationLogsQuery = useMemoFirebase(() => {
+      if (!firestore || !user) return null;
+      const todayStart = startOfDay(new Date());
+      const todayEnd = endOfDay(new Date());
+      return query(
+          collection(firestore, 'medication_logs'),
+          where('patientId', '==', user.uid),
+          where('takenAt', '>=', todayStart.toISOString()),
+          where('takenAt', '<=', todayEnd.toISOString())
+      );
+  }, [firestore, user]);
+
+  const { data: sessions, isLoading: isSessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
+  const { data: medications, isLoading: isMedsLoading } = useCollection<Medication>(medicationsQuery);
+  const { data: medLogs, isLoading: isLogsLoading } = useCollection<MedicationLog>(medicationLogsQuery);
+
+  const isLoading = isUserLoading || isSessionsLoading || isMedsLoading || isLogsLoading;
+
+  const handleTakeMedication = async (medicationId: string, medicationName: string) => {
+    if (!firestore || !user) return;
+    try {
+        await logMedication(firestore, user.uid, medicationId, medicationName);
+        toast({
+            title: "Medication Logged",
+            description: `${medicationName} has been marked as taken.`,
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: "Logging Failed",
+            description: "Could not log medication. Please try again.",
+        });
+    }
+  };
+
+  const takenMedicationIds = new Set(medLogs?.map(log => log.medicationId));
+  const completedMeds = medLogs?.length || 0;
+  const totalMeds = medications?.length || 0;
+  const adherenceProgress = totalMeds > 0 ? (completedMeds / totalMeds) * 100 : 0;
+
+  if (isLoading || !userProfile) {
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -129,7 +195,7 @@ export default function PatientDashboard() {
          <Stat 
             title="Medication Adherence"
             icon={<Pill className="text-muted-foreground" />}
-            value="92%"
+            value={`${adherenceProgress.toFixed(0)}%`}
             footer={<><span className="text-green-600">↑ 5%</span> vs last week</>}
         />
          <Stat 
@@ -182,33 +248,23 @@ export default function PatientDashboard() {
           <CardContent className="space-y-4">
             <div>
               <div className="flex justify-between items-baseline">
-                <p className="text-sm font-medium">3 of 5 completed</p>
+                <p className="text-sm font-medium">{completedMeds} of {totalMeds} completed</p>
               </div>
-              <Progress value={60} className="h-2 mt-1" />
+              <Progress value={adherenceProgress} className="h-2 mt-1" />
             </div>
 
             <div className="space-y-3">
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-green-50 border border-green-200">
-                    <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
-                    <div>
-                        <p className="font-medium">Sevelamer 800mg</p>
-                        <p className="text-xs text-muted-foreground">Scheduled: 8:00 AM • Taken at 8:05 AM</p>
-                    </div>
-                </div>
-                 <div className="flex items-start gap-3 p-3 rounded-lg bg-green-50 border border-green-200">
-                    <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
-                    <div>
-                        <p className="font-medium">Epoetin Alfa 10,000 units</p>
-                        <p className="text-xs text-muted-foreground">Scheduled: 9:00 AM • Taken at 9:02 AM</p>
-                    </div>
-                </div>
-                 <div className="flex items-start gap-3 p-3 rounded-lg border">
-                    <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />
-                    <div>
-                        <p className="font-medium">Amlodipine 5mg</p>
-                        <p className="text-xs text-muted-foreground">Scheduled: 9:00 PM</p>
-                    </div>
-                </div>
+                {medications?.map(med => (
+                    <MedicationItem 
+                        key={med.id} 
+                        medication={med} 
+                        isTaken={takenMedicationIds.has(med.id)} 
+                        onTake={handleTakeMedication}
+                    />
+                ))}
+                 {medications?.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-4">No medications prescribed for today.</p>
+                 )}
             </div>
           </CardContent>
         </Card>
