@@ -1,9 +1,10 @@
 'use client';
 
-import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp } from 'firebase/firestore';
+import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole } from '@/lib/types';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * Saves an AI inference result to Firestore.
@@ -13,10 +14,10 @@ export function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInfe
   
   const dataToSave = {
     ...inferenceData,
-    createdAt: serverTimestamp(),
+    createdAt: new Date().toISOString(), // Use client time for consistency if serverTimestamp is tricky
   };
 
-  addDoc(collectionRef, dataToSave)
+  return addDoc(collectionRef, dataToSave)
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: collectionRef.path,
@@ -24,7 +25,6 @@ export function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInfe
         requestResourceData: dataToSave,
       });
       errorEmitter.emit('permission-error', permissionError);
-      // Re-throw the original error to allow the caller to handle it
       throw serverError;
     });
 }
@@ -32,15 +32,17 @@ export function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInfe
 /**
  * Creates a new alert in Firestore.
  */
-export function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id'>) {
+export function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id' | 'alertId' | 'createdAt' | 'createdBy'>) {
   const collectionRef = collection(firestore, 'alerts');
 
   const dataToSave = {
     ...alertData,
-    createdAt: serverTimestamp(),
+    alertId: uuidv4(),
+    createdAt: new Date().toISOString(),
+    createdBy: 'system',
   };
 
-  addDoc(collectionRef, dataToSave)
+  return addDoc(collectionRef, dataToSave)
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: collectionRef.path,
@@ -67,19 +69,67 @@ export function updateInferenceStatus(
   const dataToUpdate: any = {
     status,
     reviewedBy,
-    reviewedAt: serverTimestamp(),
+    reviewedAt: new Date().toISOString(),
   };
 
   if (reviewNotes) {
     dataToUpdate.reviewNotes = reviewNotes;
   }
 
-  updateDoc(docRef, dataToUpdate)
+  return updateDoc(docRef, dataToUpdate)
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
         requestResourceData: dataToUpdate,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
+}
+
+
+/**
+ * Creates a user profile document in Firestore.
+ * This should be called right after a user is created in Firebase Auth.
+ */
+export function createUserProfile(
+  firestore: Firestore,
+  userAuth: { uid: string; email: string | null },
+  additionalData: { firstName: string; lastName: string; role: UserRole }
+) {
+  const userRef = doc(firestore, 'users', userAuth.uid);
+
+  const newUser: Omit<User, 'id'> = {
+    uid: userAuth.uid,
+    email: userAuth.email || '',
+    role: additionalData.role,
+    profile: {
+      firstName: additionalData.firstName,
+      lastName: additionalData.lastName,
+      dateOfBirth: '1990-01-01T00:00:00Z', // Default value
+      gender: 'Other', // Default value
+      profileImageUrl: `https://i.pravatar.cc/150?u=${userAuth.uid}`
+    },
+    clinic: {
+      clinicId: 'apollo-main',
+      clinicName: 'Apollo Main Clinic'
+    },
+    consents: {
+      imageAnalysis: true,
+      aiUse: true,
+      dataSharing: false,
+    },
+    status: 'active',
+    createdAt: new Date().toISOString(),
+  };
+
+  return setDoc(userRef, newUser)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: userRef.path,
+        operation: 'create',
+        requestResourceData: newUser,
       });
       errorEmitter.emit('permission-error', permissionError);
       throw serverError;
