@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Pill, History, CheckCircle, Bell } from "lucide-react";
+import { Pill, CheckCircle, Bell } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -49,7 +49,7 @@ export default function MedicationsPage() {
   // For now, we'll just show 'taken' or 'due'.
   const medicationStatuses = medications?.map(med => ({
       ...med,
-      status: takenMedicationIds.has(med.medicationId) ? 'taken' : 'due',
+      status: takenMedicationIds.has(med.id) ? 'taken' : 'due',
   })) ?? [];
 
   const takenCount = takenMedicationIds.size;
@@ -110,23 +110,12 @@ export default function MedicationsPage() {
                             </div>
                             <div className="flex items-center gap-2">
                                 <Badge variant={med.status === 'taken' ? 'default' : 'secondary'} className={`capitalize ${med.status === 'taken' ? 'bg-green-600' : ''}`}>{med.status}</Badge>
-                                {med.status === 'due' && <Button size="sm" onClick={() => handleTakeMedication(med.medicationId, med.name)}>Take Now</Button>}
+                                {med.status === 'due' && <Button size="sm" onClick={() => handleTakeMedication(med.id, med.name)}>Take Now</Button>}
                             </div>
                         </Card>
                     ))}
                     {!isLoading && medicationStatuses.length === 0 && <p className="text-center text-muted-foreground py-8">No medications prescribed.</p>}
                 </div>
-            </div>
-        </CardContent>
-      </Card>
-       <Card>
-        <CardHeader>
-            <CardTitle className="flex items-center gap-2"><History /> Adherence History</CardTitle>
-            <CardDescription>Your medication adherence over the past 30 days.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="flex h-48 items-center justify-center rounded-lg border-2 border-dashed">
-                <p className="text-muted-foreground">Chart displaying adherence history will be here.</p>
             </div>
         </CardContent>
       </Card>

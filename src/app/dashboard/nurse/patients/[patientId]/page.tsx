@@ -1,6 +1,6 @@
 'use client';
 
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,14 +14,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { useDoc, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
 import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 import type { User, TreatmentSession, Alert } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, formatDistanceToNow } from "date-fns";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { updateAlertStatus, updateSessionStatus } from "@/firebase/firestore/writes";
+import Link from "next/link";
 
 export default function NursePatientDetailPage({ params }: { params: { patientId: string } }) {
   const firestore = useFirestore();
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
+  const [loadingState, setLoadingState] = useState<{ [key: string]: boolean }>({});
+
 
   const patientDocRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -43,6 +51,33 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
   const isLoading = patientLoading || sessionsLoading || alertsLoading;
+
+  const handleUpdateSession = async (sessionId: string, status: 'approved' | 'rejected') => {
+    if (!firestore || !currentUser) return;
+    setLoadingState(prev => ({ ...prev, [sessionId]: true }));
+    try {
+        await updateSessionStatus(firestore, sessionId, status, currentUser.uid);
+        toast({ title: 'Session Updated', description: `Session has been ${status}.` });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Update Failed' });
+    } finally {
+        setLoadingState(prev => ({ ...prev, [sessionId]: false }));
+    }
+  }
+
+  const handleAcknowledgeAlert = async (alertId: string) => {
+    if (!firestore || !currentUser) return;
+    setLoadingState(prev => ({ ...prev, [alertId]: true }));
+    try {
+        await updateAlertStatus(firestore, alertId, 'acknowledged', currentUser.uid);
+        toast({ title: 'Alert Acknowledged' });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Update Failed' });
+    } finally {
+        setLoadingState(prev => ({ ...prev, [alertId]: false }));
+    }
+  }
+
 
   if (isLoading) {
     return (
@@ -98,7 +133,9 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
             </p>
           </div>
         </div>
-         <Button>Start New Session</Button>
+         <Button asChild>
+            <Link href="/dashboard/patient/sessions/new">Start New Session</Link>
+          </Button>
       </div>
         
       <div className="grid gap-6 lg:grid-cols-3">
@@ -126,13 +163,13 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
                                     <TableCell>{s.durationMinutes} min</TableCell>
                                     <TableCell>{s.fluidRemoved} ml</TableCell>
                                     <TableCell>
-                                        <Badge variant={s.status === 'completed' ? 'default' : 'secondary'} className="capitalize">{s.status.replace('_', ' ')}</Badge>
+                                        <Badge variant={s.status === 'completed' || s.status === 'approved' ? 'default' : 'secondary'} className="capitalize">{s.status.replace('_', ' ')}</Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {s.status === 'pending_review' ? (
                                             <div className="flex gap-2 justify-end">
-                                                <Button variant="outline" size="sm">Approve</Button>
-                                                <Button variant="ghost" size="sm">Reject</Button>
+                                                <Button variant="outline" size="sm" onClick={() => handleUpdateSession(s.id, 'approved')} disabled={loadingState[s.id]}>Approve</Button>
+                                                <Button variant="ghost" size="sm" onClick={() => handleUpdateSession(s.id, 'rejected')} disabled={loadingState[s.id]}>Reject</Button>
                                             </div>
                                         ) : (
                                              <Button variant="ghost" size="sm">View</Button>
@@ -161,10 +198,12 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
                          <div key={a.id} className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-3">
                             <AlertTriangle className="h-5 w-5 text-destructive mt-0.5" />
                             <div>
-                                <p className="font-semibold text-destructive">{a.code.replace('_', ' ')}</p>
+                                <p className="font-semibold text-destructive">{a.code.replace(/_/g, ' ')}</p>
                                 <p className="text-sm text-muted-foreground">{a.message}</p>
                                  <p className="text-xs text-muted-foreground mt-1">{formatDistanceToNow(new Date(a.createdAt), {addSuffix: true})}</p>
-                                 <Button size="sm" variant="secondary" className="mt-2 h-7">Acknowledge</Button>
+                                 <Button size="sm" variant="secondary" className="mt-2 h-7" onClick={() => handleAcknowledgeAlert(a.id)} disabled={loadingState[a.id]}>
+                                    {loadingState[a.id] ? '...' : 'Acknowledge'}
+                                 </Button>
                             </div>
                         </div>
                     ))}

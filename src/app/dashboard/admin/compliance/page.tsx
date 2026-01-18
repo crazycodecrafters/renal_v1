@@ -16,8 +16,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { FileDown } from "lucide-react";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, orderBy, query } from "firebase/firestore";
 import type { ComplianceLog } from "@/lib/types";
@@ -45,10 +43,6 @@ export default function CompliancePage() {
                     A comprehensive dashboard for audit logs, data retention policies, and HIPAA compliance.
                 </CardDescription>
             </div>
-            <Button variant="outline">
-                <FileDown className="mr-2 h-4 w-4" />
-                Export Audit Log
-            </Button>
         </CardHeader>
         <CardContent>
             <Table>

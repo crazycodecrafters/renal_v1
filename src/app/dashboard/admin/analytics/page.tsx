@@ -1,67 +1,107 @@
 'use client';
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from "recharts";
+import { useMemo } from "react";
+import { Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
 import { Users, ShieldCheck, Bot } from "lucide-react";
-
-const userAdoptionData = [
-  { month: 'Jan', patients: 12, clinicians: 5 },
-  { month: 'Feb', patients: 19, clinicians: 7 },
-  { month: 'Mar', patients: 32, clinicians: 12 },
-  { month: 'Apr', patients: 45, clinicians: 15 },
-  { month: 'May', patients: 62, clinicians: 20 },
-  { month: 'Jun', patients: 85, clinicians: 25 },
-];
-
-const alertTrendsData = [
-    { date: 'Mon', high: 4, critical: 1 },
-    { date: 'Tue', high: 3, critical: 2 },
-    { date: 'Wed', high: 5, critical: 1 },
-    { date: 'Thu', high: 2, critical: 0 },
-    { date: 'Fri', high: 6, critical: 3 },
-    { date: 'Sat', high: 4, critical: 2 },
-    { date: 'Sun', high: 1, critical: 0 },
-];
-
-const aiPerformanceData = [
-  { month: 'Jan', confidence: 0.82, accuracy: 0.85 },
-  { month: 'Feb', confidence: 0.84, accuracy: 0.86 },
-  { month: 'Mar', confidence: 0.85, accuracy: 0.88 },
-  { month: 'Apr', confidence: 0.88, accuracy: 0.90 },
-  { month: 'May', confidence: 0.90, accuracy: 0.91 },
-  { month: 'Jun', confidence: 0.92, accuracy: 0.93 },
-];
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import { User, Alert, AIInference } from "@/lib/types";
+import { endOfMonth, format, startOfMonth, subMonths, startOfWeek, endOfWeek, eachDayOfInterval } from "date-fns";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
-  patients: {
-    label: "Patients",
-    color: "hsl(var(--chart-1))",
-  },
-  clinicians: {
-    label: "Clinicians",
-    color: "hsl(var(--chart-2))",
-  },
-   high: {
-    label: "High Severity",
-    color: "hsl(var(--chart-4))",
-  },
-  critical: {
-    label: "Critical",
-    color: "hsl(var(--destructive))",
-  },
-   confidence: {
-    label: "Avg. Confidence",
-    color: "hsl(var(--chart-1))",
-  },
-  accuracy: {
-    label: "Approval Rate",
-    color: "hsl(var(--chart-2))",
-  },
+  patients: { label: "Patients", color: "hsl(var(--chart-1))" },
+  clinicians: { label: "Clinicians", color: "hsl(var(--chart-2))" },
+  high: { label: "High Severity", color: "hsl(var(--chart-4))" },
+  critical: { label: "Critical", color: "hsl(var(--destructive))" },
+  confidence: { label: "Avg. Confidence", color: "hsl(var(--chart-1))" },
+  accuracy: { label: "Approval Rate", color: "hsl(var(--chart-2))" },
 } satisfies import("@/components/ui/chart").ChartConfig;
 
 
 export default function AnalyticsPage() {
+  const firestore = useFirestore();
+
+  const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const alertsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    const lastWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+    return query(collection(firestore, 'alerts'), where('createdAt', '>=', lastWeekStart.toISOString()));
+  }, [firestore]);
+  const inferencesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'ai_inferences') : null, [firestore]);
+
+  const { data: users, isLoading: usersLoading } = useCollection<User>(usersQuery);
+  const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
+  const { data: inferences, isLoading: inferencesLoading } = useCollection<AIInference>(inferencesQuery);
+
+  const isLoading = usersLoading || alertsLoading || inferencesLoading;
+
+  const userAdoptionData = useMemo(() => {
+    const data = Array.from({ length: 6 }).map((_, i) => {
+      const d = subMonths(new Date(), 5 - i);
+      return { month: format(d, 'MMM'), patients: 0, clinicians: 0 };
+    });
+
+    users?.forEach(user => {
+      const month = format(new Date(user.createdAt), 'MMM');
+      const entry = data.find(d => d.month === month);
+      if (entry) {
+        if (user.role === 'patient') entry.patients++;
+        else if (user.role === 'doctor' || user.role === 'nurse') entry.clinicians++;
+      }
+    });
+    return data;
+  }, [users]);
+
+  const alertTrendsData = useMemo(() => {
+    const today = new Date();
+    const lastWeekStart = startOfWeek(today, { weekStartsOn: 1 });
+    const lastWeekEnd = endOfWeek(today, { weekStartsOn: 1 });
+    const weekDays = eachDayOfInterval({ start: lastWeekStart, end: lastWeekEnd });
+
+    const data = weekDays.map(day => ({
+        date: format(day, 'E'),
+        high: 0,
+        critical: 0,
+    }));
+
+    alerts?.forEach(alert => {
+        const dayStr = format(new Date(alert.createdAt), 'E');
+        const entry = data.find(d => d.date === dayStr);
+        if (entry) {
+            if(alert.severity === 'high') entry.high++;
+            if(alert.severity === 'critical') entry.critical++;
+        }
+    });
+    return data;
+  }, [alerts]);
+
+  const aiPerformanceData = useMemo(() => {
+     const data = Array.from({ length: 6 }).map((_, i) => {
+      const d = subMonths(new Date(), 5 - i);
+      return { month: format(d, 'MMM'), confidence: 0, accuracy: 0, count: 0, approved: 0, rejected: 0 };
+    });
+
+    inferences?.forEach(inf => {
+        const month = format(new Date(inf.createdAt), 'MMM');
+        const entry = data.find(d => d.month === month);
+        if (entry) {
+            entry.count++;
+            entry.confidence += inf.output.confidence;
+            if (inf.status === 'approved') entry.approved++;
+            if (inf.status === 'rejected') entry.rejected++;
+        }
+    });
+
+    return data.map(d => ({
+        month: d.month,
+        confidence: d.count > 0 ? d.confidence / d.count : 0,
+        accuracy: (d.approved + d.rejected) > 0 ? d.approved / (d.approved + d.rejected) : 0,
+    }))
+  }, [inferences]);
+
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
        <CardHeader className="p-0 mb-6">
@@ -77,17 +117,19 @@ export default function AnalyticsPage() {
             </CardHeader>
             <CardContent>
                 <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                    <ResponsiveContainer>
-                        <BarChart data={userAdoptionData}>
-                            <CartesianGrid vertical={false} />
-                            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
-                            <YAxis />
-                            <Tooltip content={<ChartTooltipContent />} />
-                            <Legend />
-                            <Bar dataKey="patients" fill="var(--color-patients)" radius={4} />
-                            <Bar dataKey="clinicians" fill="var(--color-clinicians)" radius={4} />
-                        </BarChart>
-                    </ResponsiveContainer>
+                    {isLoading ? <Skeleton className="h-full w-full" /> : (
+                        <ResponsiveContainer>
+                            <BarChart data={userAdoptionData}>
+                                <CartesianGrid vertical={false} />
+                                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                                <YAxis />
+                                <Tooltip content={<ChartTooltipContent />} />
+                                <Legend />
+                                <Bar dataKey="patients" fill="var(--color-patients)" radius={4} />
+                                <Bar dataKey="clinicians" fill="var(--color-clinicians)" radius={4} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    )}
                 </ChartContainer>
             </CardContent>
         </Card>
@@ -98,17 +140,19 @@ export default function AnalyticsPage() {
             </CardHeader>
             <CardContent>
                  <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                    <ResponsiveContainer>
-                        <LineChart data={alertTrendsData}>
-                             <CartesianGrid vertical={false} />
-                            <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
-                            <YAxis />
-                             <Tooltip content={<ChartTooltipContent indicator="dot"/>} />
-                             <Legend />
-                            <Line type="monotone" dataKey="high" stroke="var(--color-high)" strokeWidth={2} dot={false} />
-                            <Line type="monotone" dataKey="critical" stroke="var(--color-critical)" strokeWidth={2} dot={false} />
-                        </LineChart>
-                    </ResponsiveContainer>
+                    {isLoading ? <Skeleton className="h-full w-full" /> : (
+                        <ResponsiveContainer>
+                            <LineChart data={alertTrendsData}>
+                                <CartesianGrid vertical={false} />
+                                <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
+                                <YAxis />
+                                <Tooltip content={<ChartTooltipContent indicator="dot"/>} />
+                                <Legend />
+                                <Line type="monotone" dataKey="high" stroke="var(--color-high)" strokeWidth={2} dot={false} />
+                                <Line type="monotone" dataKey="critical" stroke="var(--color-critical)" strokeWidth={2} dot={false} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    )}
                 </ChartContainer>
             </CardContent>
         </Card>
@@ -120,17 +164,19 @@ export default function AnalyticsPage() {
         </CardHeader>
         <CardContent>
             <ChartContainer config={chartConfig} className="h-[300px] w-full">
-                <ResponsiveContainer>
-                    <LineChart data={aiPerformanceData}>
-                        <CartesianGrid vertical={false} />
-                        <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
-                        <YAxis domain={[0.7, 1]} />
-                        <Tooltip content={<ChartTooltipContent indicator="dot" />} />
-                        <Legend />
-                        <Line type="monotone" dataKey="confidence" name="Avg. Confidence" stroke="var(--color-confidence)" strokeWidth={3} />
-                        <Line type="monotone" dataKey="accuracy" name="Approval Rate" stroke="var(--color-accuracy)" strokeWidth={3} />
-                    </LineChart>
-                </ResponsiveContainer>
+                {isLoading ? <Skeleton className="h-full w-full" /> : (
+                    <ResponsiveContainer>
+                        <LineChart data={aiPerformanceData}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                            <YAxis domain={[0.7, 1]} />
+                            <Tooltip content={<ChartTooltipContent indicator="dot" />} />
+                            <Legend />
+                            <Line type="monotone" dataKey="confidence" name="Avg. Confidence" stroke="var(--color-confidence)" strokeWidth={3} />
+                            <Line type="monotone" dataKey="accuracy" name="Approval Rate" stroke="var(--color-accuracy)" strokeWidth={3} />
+                        </LineChart>
+                    </ResponsiveContainer>
+                )}
             </ChartContainer>
         </CardContent>
       </Card>

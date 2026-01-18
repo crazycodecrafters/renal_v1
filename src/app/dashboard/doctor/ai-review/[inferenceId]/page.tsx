@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { notFound, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
-import type { AIInference, User, TreatmentSession } from '@/lib/types';
+import { doc } from 'firebase/firestore';
+import type { AIInference, User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -112,7 +112,7 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
                         <div className="flex items-center gap-4 mb-6">
                             <Avatar className="h-12 w-12">
                                 <AvatarImage src={patient.profile.profileImageUrl} />
-                                <AvatarFallback>{patient.profile.firstName[0]}{patient.profile.lastName[0]}</AvatarFallback>
+                                <AvatarFallback>{patient.profile.firstName?.[0]}{patient.profile.lastName?.[0]}</AvatarFallback>
                             </Avatar>
                             <div>
                                 <h3 className="text-lg font-semibold">{patient.profile.firstName} {patient.profile.lastName}</h3>
@@ -126,9 +126,9 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
                                     <CardHeader><CardTitle className="flex items-center gap-2"><Lightbulb /> Key Insights</CardTitle></CardHeader>
                                     <CardContent className="space-y-4">
                                         <div>
-                                            <h4 className="font-semibold mb-2 flex items-center gap-2"><AlertTriangle className="text-orange-500" /> Top Concerns</h4>
+                                            <h4 className="font-semibold mb-2 flex items-center gap-2"><AlertTriangle className="text-orange-500" /> Top Contributors</h4>
                                             <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                                                {inference.output.topConcerns.map((concern, i) => <li key={i}>{concern}</li>)}
+                                                {inference.output.topContributors.map((concern, i) => <li key={i}>{concern}</li>)}
                                             </ul>
                                         </div>
                                         <div>
@@ -157,6 +157,7 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
                                         {inference.output.nextCheckHours && <div className="flex justify-between"><span>Next Check-in</span> <strong>{inference.output.nextCheckHours} hours</strong></div>}
                                     </CardContent>
                                 </Card>
+                                {inference.status === 'pending_review' && (
                                 <Card>
                                     <CardHeader><CardTitle className="flex items-center gap-2"><GitBranch /> Actions</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
@@ -169,6 +170,7 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
                                         </Button>
                                     </CardContent>
                                 </Card>
+                                )}
                            </div>
                         </div>
                     </CardContent>

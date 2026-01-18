@@ -105,18 +105,6 @@ export default function SymptomsPage() {
             </div>
         </CardContent>
       </Card>
-      
-      <Card>
-        <CardHeader>
-            <CardTitle>Symptom History</CardTitle>
-            <CardDescription>Your reported symptoms over the past month.</CardDescription>
-        </CardHeader>
-        <CardContent>
-             <div className="flex h-48 items-center justify-center rounded-lg border-2 border-dashed">
-                <p className="text-muted-foreground">Chart showing symptom trends will be here.</p>
-            </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

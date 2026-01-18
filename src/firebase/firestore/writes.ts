@@ -1,9 +1,9 @@
 'use client';
 
-import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, addDoc, updateDoc, collection, Firestore, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -144,10 +144,11 @@ export function createUserProfile(
  * Logs that a patient has taken a medication.
  */
 export function logMedication(firestore: Firestore, patientId: string, medicationId: string, medicationName: string) {
-    const collectionRef = collection(firestore, 'medication_logs');
+    const logId = uuidv4();
+    const docRef = doc(firestore, 'medication_logs', logId);
     
     const dataToSave = {
-        logId: uuidv4(),
+        logId: logId,
         patientId,
         medicationId,
         medicationName,
@@ -155,10 +156,10 @@ export function logMedication(firestore: Firestore, patientId: string, medicatio
         status: 'taken' as const,
     };
 
-    return addDoc(collectionRef, dataToSave)
+    return setDoc(docRef, dataToSave)
         .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
-                path: collectionRef.path,
+                path: docRef.path,
                 operation: 'create',
                 requestResourceData: dataToSave,
             });
@@ -202,10 +203,11 @@ export async function createTreatmentSession(firestore: Firestore, patientId: st
  * Logs a patient's fluid intake.
  */
 export function logFluidIntake(firestore: Firestore, patientId: string, quantity: number, type: 'water' | 'juice' | 'food' | 'other') {
-    const collectionRef = collection(firestore, 'fluid_intake');
+    const entryId = uuidv4();
+    const docRef = doc(firestore, 'fluid_intake', entryId);
 
     const dataToSave: Omit<FluidIntake, 'id'> = {
-        entryId: uuidv4(),
+        entryId: entryId,
         patientId,
         date: new Date().toISOString(),
         items: [{
@@ -218,10 +220,10 @@ export function logFluidIntake(firestore: Firestore, patientId: string, quantity
         createdAt: new Date().toISOString(),
     };
 
-    return addDoc(collectionRef, dataToSave as any)
+    return setDoc(docRef, dataToSave as any)
         .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
-                path: collectionRef.path,
+                path: docRef.path,
                 operation: 'create',
                 requestResourceData: dataToSave,
             });
@@ -235,20 +237,21 @@ export function logFluidIntake(firestore: Firestore, patientId: string, quantity
  * Logs a patient's symptoms.
  */
 export function logSymptom(firestore: Firestore, patientId: string, symptomData: { symptoms: string[], severity: number, notes?: string }) {
-    const collectionRef = collection(firestore, 'symptoms');
+    const entryId = uuidv4();
+    const docRef = doc(firestore, 'symptoms', entryId);
 
     const dataToSave: Omit<SymptomLog, 'id'> = {
-        entryId: uuidv4(),
+        entryId: entryId,
         patientId,
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         ...symptomData,
     };
 
-    return addDoc(collectionRef, dataToSave as any)
+    return setDoc(docRef, dataToSave as any)
         .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
-                path: collectionRef.path,
+                path: docRef.path,
                 operation: 'create',
                 requestResourceData: dataToSave,
             });
@@ -288,6 +291,29 @@ export function updateAlertStatus(firestore: Firestore, alertId: string, status:
     dataToUpdate.acknowledgedBy = userId;
     dataToUpdate.acknowledgedAt = new Date().toISOString();
   }
+
+  return updateDoc(docRef, dataToUpdate)
+    .catch(async (serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: dataToUpdate,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      throw serverError;
+    });
+}
+
+/**
+ * Updates a treatment session's status.
+ */
+export function updateSessionStatus(firestore: Firestore, sessionId: string, status: 'approved' | 'rejected', reviewedBy: string) {
+  const docRef = doc(firestore, 'treatment_sessions', sessionId);
+  
+  const dataToUpdate: any = {
+    status,
+    approvedBy: reviewedBy, // Using 'approvedBy' for simplicity to track who reviewed it
+  };
 
   return updateDoc(docRef, dataToUpdate)
     .catch(async (serverError) => {
