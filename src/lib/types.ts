@@ -140,11 +140,12 @@ export interface AIInference {
   output: {
     riskScore: number;
     riskLevel: 'low' | 'medium' | 'high' | 'critical';
-    topConcerns: string[];
+    topContributors: string[];
     recommendations: string[];
     confidence: number;
     escalateToClinician: boolean;
     nextCheckHours?: number;
+    explanation?: string;
   };
   status: 'pending_review' | 'approved' | 'rejected' | 'actioned';
   reviewedBy?: string;

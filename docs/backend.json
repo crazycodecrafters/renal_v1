@@ -153,7 +153,7 @@
           "items": {
             "type": "object",
             "properties": {
-              "type": { "type": "string", "enum": ["water", "juice", "food"] },
+              "type": { "type": "string", "enum": ["water", "juice", "food", "other"] },
               "quantity": { "type": "number" },
               "unit": { "type": "string", "enum": ["ml"] },
               "time": { "type": "string", "format": "date-time" }
@@ -204,7 +204,7 @@
           "alertId": {"type": "string"},
           "patientId": {"type": "string"},
           "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
-          "code": { "type": "string", "enum": ["WEIGHT_GAIN", "HYPERKALEMIA", "HYPOTENSION", "MISSED_MED", "BP_ABNORMAL"] },
+          "code": { "type": "string", "enum": ["WEIGHT_GAIN", "HYPERKALEMIA", "HYPOTENSION", "MISSED_MED", "BP_ABNORMAL", "AI_ESCALATION"] },
           "message": {"type": "string"},
           "status": {"type": "string", "enum": ["open", "acknowledged", "resolved"]},
           "acknowledgedBy": { "type": "string" },

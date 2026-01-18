@@ -83,6 +83,14 @@ export default function NewSessionPage() {
     const form = useForm<SessionFormValues>({
         resolver: zodResolver(sessionFormSchema),
         defaultValues: {
+            durationMinutes: undefined,
+            preWeight: undefined,
+            preSystolic: undefined,
+            preDiastolic: undefined,
+            postWeight: undefined,
+            postSystolic: undefined,
+            postDiastolic: undefined,
+            fluidRemoved: undefined,
             accessSiteNotes: "",
             complications: "",
         }
@@ -119,9 +127,9 @@ export default function NewSessionPage() {
                 fluidRemoved: data.fluidRemoved,
                 accessSite: data.accessSiteNotes ? { type: 'Catheter', notes: data.accessSiteNotes } : undefined,
                 complications: data.complications ? data.complications.split(',').map(s => s.trim()) : [],
-                bloodFlowRate: 0,
-                ultrafiltrationRate: 0,
-                dialysateTemperature: 0,
+                bloodFlowRate: 0, // Defaulted for patient entry
+                ultrafiltrationRate: 0, // Defaulted for patient entry
+                dialysateTemperature: 0, // Defaulted for patient entry
             });
             
             toast({ title: 'Session Logged', description: 'Your session is submitted for review. Running AI analysis...' });

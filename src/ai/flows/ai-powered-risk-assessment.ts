@@ -39,11 +39,12 @@ export type AIPoweredRiskAssessmentInput = z.infer<typeof AIPoweredRiskAssessmen
 const AIPoweredRiskAssessmentOutputSchema = z.object({
   riskScore: z.number().describe('A score between 0 and 1 indicating the patient\'s risk level.'),
   riskLevel: z.enum(['low', 'medium', 'high', 'critical']).describe('The overall risk level of the patient.'),
-  topConcerns: z.array(z.string()).describe('A list of the top clinical concerns for this patient.'),
-  recommendations: z.array(z.string()).describe('A list of recommendations for managing the patient\'s care.'),
+  topContributors: z.array(z.string()).describe('A list of the top factors contributing to the risk assessment.'),
+  recommendations: z.array(z.string()).describe('A list of actionable, non-prescriptive recommendations for managing the patient\'s care.'),
   confidence: z.number().describe('A score between 0 and 1 indicating the AI\'s confidence in its assessment.'),
   escalateToClinician: z.boolean().describe('Whether the case should be escalated to a clinician for review.'),
-  nextCheckHours: z.number().describe('Number of hours for the AI to check back in.')
+  nextCheckHours: z.number().describe('Number of hours for the AI to check back in.'),
+  explanation: z.string().optional().describe('A brief explanation of the AI\'s reasoning.'),
 });
 
 export type AIPoweredRiskAssessmentOutput = z.infer<typeof AIPoweredRiskAssessmentOutputSchema>;
@@ -56,24 +57,25 @@ const riskAssessmentPrompt = ai.definePrompt({
   name: 'riskAssessmentPrompt',
   input: { schema: AIPoweredRiskAssessmentInputSchema },
   output: { schema: AIPoweredRiskAssessmentOutputSchema },
-  prompt: `You are a clinical decision support assistant for hemodialysis. Based on the provided patient data, assess the patient's risk and provide recommendations.
+  prompt: `You are a conservative clinical decision support assistant for hemodialysis. Based on the provided patient data, assess the patient's risk and provide recommendations. Output ONLY valid JSON.
 
 STRICT OUTPUT FORMAT:
 {
   "riskScore": number 0-1,
   "riskLevel": "low"|"medium"|"high"|"critical",
-  "topConcerns": ["string"],
+  "topContributors": ["string"],
   "recommendations": ["string"],
   "confidence": number 0-1,
   "escalateToClinician": boolean,
-  "nextCheckHours": number
+  "nextCheckHours": number,
+  "explanation": "string"
 }
 
 RULES:
-1. If confidence < 0.7, set escalateToClinician to true
-2. Never recommend medication changes
-3. If riskScore > 0.8, always escalate
-4. All recommendations must be actionable
+1. If confidence is less than 0.7, set escalateToClinician to true.
+2. If riskScore is greater than 0.8, always set escalateToClinician to true.
+3. NEVER recommend specific medication changes. Recommendations must be actionable, non-prescriptive observations. For example, instead of "Increase dosage of X", say "Review medication adherence for X" or "Patient's blood pressure may warrant a medication review".
+4. Base your analysis on the provided context. Pay close attention to weight change, blood pressure, and lab values.
 
 CONTEXT:
 Patient Age: {{{patientAge}}}

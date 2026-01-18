@@ -41,7 +41,9 @@ service cloud.firestore {
     // Treatment sessions
     match /treatment_sessions/{sessionId} {
       allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin()) &&
-        ( request.resource.data.accessSite == null || 
+        ( !('accessSite' in request.resource.data) ||
+          request.resource.data.accessSite == null ||
+          !('imageUrls' in request.resource.data.accessSite) ||
           request.resource.data.accessSite.imageUrls == null ||
           request.resource.data.accessSite.imageUrls.size() == 0 ||
           hasImageConsent(request.resource.data.patientId)
