@@ -37,7 +37,7 @@ export default function AdminDashboard() {
   const isLoading = usersLoading || alertsLoading || inferencesLoading;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <h1 className="text-3xl font-bold">Admin Dashboard</h1>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

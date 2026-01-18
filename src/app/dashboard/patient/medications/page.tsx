@@ -20,7 +20,7 @@ export default function MedicationsPage() {
   const adherence = totalCount > 0 ? (takenCount / totalCount) * 100 : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <Card>
         <CardHeader>
             <CardTitle className="flex items-center gap-2 text-3xl font-bold"><Pill /> Medication Management</CardTitle>

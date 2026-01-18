@@ -14,7 +14,7 @@ const messages = [
 
 export default function MessagesPage() {
   return (
-    <div className="h-[calc(100vh-10rem)] flex flex-col">
+    <div className="h-[calc(100vh-10rem)] flex flex-col animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
        <div className="mb-6">
             <h1 className="text-3xl font-bold flex items-center gap-2"><MessageSquare /> Secure Messaging</h1>
             <p className="text-muted-foreground">Communicate securely with your care team.</p>

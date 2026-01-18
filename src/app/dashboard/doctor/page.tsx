@@ -53,7 +53,7 @@ export default function DoctorDashboard() {
   const isLoading = patientsLoading || alertsLoading || reviewsLoading;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Doctor's Dashboard</h1>
         <Button asChild>

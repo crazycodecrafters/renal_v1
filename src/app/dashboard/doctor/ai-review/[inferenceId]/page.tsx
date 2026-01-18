@@ -92,7 +92,7 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
             <RejectInferenceDialog open={isRejecting} onOpenChange={setIsRejecting} onConfirm={(notes) => handleApproval('rejected', notes)} />
             <div>
                 <Button asChild variant="outline" size="sm" className="mb-4">

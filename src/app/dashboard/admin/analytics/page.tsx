@@ -63,7 +63,7 @@ const chartConfig = {
 
 export default function AnalyticsPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
        <CardHeader className="p-0 mb-6">
             <CardTitle className="text-3xl font-bold">Analytics & Reporting</CardTitle>
             <CardDescription>In-depth analytics on user adoption, alert trends, and AI model performance.</CardDescription>

@@ -33,7 +33,7 @@ const progress = (totalIntake / dailyLimit) * 100;
 
 export default function FluidsPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <Card>
         <CardHeader>
             <CardTitle className="flex items-center gap-2 text-3xl font-bold"><Droplets /> Diet & Fluid Tracking</CardTitle>

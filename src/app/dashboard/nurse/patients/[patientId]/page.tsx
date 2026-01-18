@@ -82,7 +82,7 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="flex items-center gap-4">
           <Avatar className="h-20 w-20 border-2 border-primary">

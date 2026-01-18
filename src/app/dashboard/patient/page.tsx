@@ -35,7 +35,7 @@ const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: st
 const MedicationItem = ({ medication, isTaken, onTake }: { medication: Medication, isTaken: boolean, onTake: (medicationId: string, medicationName: string) => void }) => {
     return (
         <div className={`flex items-start gap-3 p-3 rounded-lg border ${isTaken ? 'bg-green-50 border-green-200' : ''}`}>
-            {isTaken ? <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" /> : <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />}
+            {isTaken ? <Check className="h-5 w-5 text-green-600 mt-0.5" /> : <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />}
             <div className="flex-1">
                 <p className="font-medium">{medication.name} {medication.dose}</p>
                 <p className="text-xs text-muted-foreground">Scheduled: 8:00 AM {isTaken ? `• Taken at 8:05 AM` : ''}</p>
@@ -188,7 +188,7 @@ export default function PatientDashboard() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 className="text-3xl font-bold">{greeting}, {userProfile.profile.firstName}! 👋</h1>

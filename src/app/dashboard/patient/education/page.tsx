@@ -15,7 +15,7 @@ const educationContent = [
 
 export default function EducationPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
         <div>
             <h1 className="text-3xl font-bold flex items-center gap-2"><BookOpen /> Education</h1>
             <p className="text-muted-foreground">Access articles, videos, and resources to learn more about managing your health.</p>

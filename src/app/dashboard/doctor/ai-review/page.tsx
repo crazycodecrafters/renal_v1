@@ -53,7 +53,7 @@ export default function AiReviewPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Bot /> AI Review Queue</CardTitle>
