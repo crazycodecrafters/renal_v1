@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User as UserIcon, Cake, BriefcaseMedical, Phone } from "lucide-react";
+import { User as UserIcon, Cake, BriefcaseMedical } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -142,7 +142,7 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
             </Card>
         </div>
         <div className="space-y-6">
-            <RiskAssessmentCard patientId={patient.uid} session={sessions?.[0]} />
+            <RiskAssessmentCard patient={patient} session={sessions?.[0]} />
             <Card>
                 <CardHeader>
                     <CardTitle>Active Alerts</CardTitle>
@@ -151,7 +151,7 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
                     {alerts?.map(a => (
                          <div key={a.id} className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-3">
                             <div>
-                                <p className="font-semibold text-destructive">{a.code.replace('_', ' ')}</p>
+                                <p className="font-semibold text-destructive">{a.code.replace(/_/g, ' ')}</p>
                                 <p className="text-sm text-muted-foreground">{a.message}</p>
                             </div>
                         </div>

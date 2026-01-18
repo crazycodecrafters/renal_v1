@@ -10,6 +10,7 @@ export interface UserProfile {
 }
 
 export interface User {
+  id: string; // Add id to make it compatible with useCollection
   uid: string;
   email: string;
   phone?: string;
@@ -40,6 +41,7 @@ export interface Vitals {
 }
 
 export interface TreatmentSession {
+  id: string; // Add id to make it compatible with useCollection
   sessionId: string;
   patientId: string;
   clinicId: string;
@@ -66,6 +68,7 @@ export interface TreatmentSession {
 }
 
 export interface Medication {
+  id: string; // Add id to make it compatible with useCollection
   medicationId: string;
   patientId: string;
   name: string;
@@ -80,6 +83,7 @@ export interface Medication {
 }
 
 export interface FluidIntake {
+  id: string; // Add id to make it compatible with useCollection
   entryId: string;
   patientId: string;
   date: string; // ISO String
@@ -89,6 +93,7 @@ export interface FluidIntake {
 }
 
 export interface SymptomLog {
+  id: string; // Add id to make it compatible with useCollection
   entryId: string;
   patientId: string;
   date: string; // ISO String
@@ -99,6 +104,7 @@ export interface SymptomLog {
 }
 
 export interface Alert {
+  id: string; // Add id to make it compatible with useCollection
   alertId: string;
   patientId: string;
   severity: 'low' | 'medium' | 'high' | 'critical';
@@ -112,6 +118,7 @@ export interface Alert {
 }
 
 export interface AIInference {
+  id: string; // Add id to make it compatible with useCollection
   inferenceId: string;
   patientId: string;
   sessionId: string;
@@ -122,11 +129,10 @@ export interface AIInference {
   output: {
     riskScore: number;
     riskLevel: 'low' | 'medium' | 'high' | 'critical';
+    topConcerns: string[];
     recommendations: string[];
     confidence: number;
     escalateToClinician: boolean;
-    explanation?: string;
-    topConcerns?: string[];
     nextCheckHours?: number;
   };
   status: 'pending_review' | 'approved' | 'rejected' | 'actioned';
@@ -138,6 +144,7 @@ export interface AIInference {
 }
 
 export interface RealtimeMetric {
+    id: string;
     patientId: string;
     sessionId: string;
     timestamp: string; // ISO String
@@ -151,6 +158,7 @@ export interface RealtimeMetric {
 }
 
 export interface DigitalTwin {
+    id: string;
     patientId: string;
     baseline: any;
     embedding: number[];
@@ -160,6 +168,7 @@ export interface DigitalTwin {
 }
 
 export interface ComplianceLog {
+    id: string;
     logId: string;
     type: string;
     userId?: string;
@@ -173,6 +182,7 @@ export interface ComplianceLog {
 }
 
 export interface DataExport {
+    id: string;
     exportId: string;
     patientId?: string;
     requestedBy: string;
@@ -186,6 +196,7 @@ export interface DataExport {
 }
 
 export interface ActiveSession {
+    id: string;
     patientId: string;
     startTime: string; // ISO String
     endTime: string; // ISO String
