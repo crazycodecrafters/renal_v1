@@ -149,7 +149,7 @@ export default function PatientDashboard() {
                     <div className="flex gap-6 text-sm">
                        <div><span className="text-muted-foreground">Duration:</span> {session.durationMinutes} min</div>
                        <div><span className="text-muted-foreground">Fluid Removed:</span> {session.fluidRemoved} ml</div>
-                       <div><span className="text-muted-foreground">Post-BP:</span> {session.post.bp.systolic}/{session.post.bp.diastolic}</div>
+                       {session.post && <div><span className="text-muted-foreground">Post-BP:</span> {session.post.bp.systolic}/{session.post.bp.diastolic}</div>}
                     </div>
                   </div>
                    <div className="flex items-center gap-4">

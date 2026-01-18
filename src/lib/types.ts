@@ -6,6 +6,7 @@ export interface UserProfile {
   dateOfBirth: string; // ISO String
   gender: 'M' | 'F' | 'Other';
   profileImageUrl: string;
+  comorbidities?: string[];
 }
 
 export interface User {
@@ -101,7 +102,7 @@ export interface Alert {
   alertId: string;
   patientId: string;
   severity: 'low' | 'medium' | 'high' | 'critical';
-  code: 'WEIGHT_GAIN' | 'HYPERKALEMIA' | 'HYPOTENSION' | 'MISSED_MED' | 'BP_ABNORMAL';
+  code: 'WEIGHT_GAIN' | 'HYPERKALEMIA' | 'HYPOTENSION' | 'MISSED_MED' | 'BP_ABNORMAL' | 'IDH_RISK' | 'AI_ESCALATION';
   message: string;
   status: 'open' | 'acknowledged' | 'resolved';
   acknowledgedBy?: string;
@@ -130,8 +131,62 @@ export interface AIInference {
   };
   status: 'pending_review' | 'approved' | 'rejected' | 'actioned';
   reviewedBy?: string;
-  reviewedAt?: string;
+  reviewedAt?: string; // ISO String
   reviewNotes?: string;
-  createdAt: string;
+  createdAt: string; // ISO String
   createdBy: 'system' | string;
+}
+
+export interface RealtimeMetric {
+    patientId: string;
+    sessionId: string;
+    timestamp: string; // ISO String
+    bp: BloodPressure;
+    pulse: number;
+    spo2: number;
+    ufRateMlPerHr: number;
+    bloodFlowRate: number;
+    deviceId: string;
+    createdAt: string; // ISO String
+}
+
+export interface DigitalTwin {
+    patientId: string;
+    baseline: any;
+    embedding: number[];
+    trends: any;
+    lastUpdated: string; // ISO String
+    modelVersion: string;
+}
+
+export interface ComplianceLog {
+    logId: string;
+    type: string;
+    userId?: string;
+    patientId?: string;
+    action: string;
+    details?: any;
+    timestamp: string; // ISO String
+    complianceStatus: 'compliant' | 'violation' | 'review_needed';
+    reviewedBy?: string;
+    reviewedAt?: string; // ISO String
+}
+
+export interface DataExport {
+    exportId: string;
+    patientId?: string;
+    requestedBy: string;
+    requestedAt: string; // ISO String
+    format: 'pdf' | 'json' | 'csv';
+    dataTypes: string[];
+    status: 'pending' | 'processing' | 'completed' | 'failed';
+    downloadUrl?: string;
+    expiresAt?: string; // ISO String
+    deletedAt?: string; // ISO String
+}
+
+export interface ActiveSession {
+    patientId: string;
+    startTime: string; // ISO String
+    endTime: string; // ISO String
 }

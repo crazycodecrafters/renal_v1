@@ -9,7 +9,8 @@
         "lastName": { "type": "string" },
         "dateOfBirth": { "type": "string", "format": "date-time" },
         "gender": { "type": "string", "enum": ["M", "F", "Other"] },
-        "profileImageUrl": { "type": "string", "format": "uri" }
+        "profileImageUrl": { "type": "string", "format": "uri" },
+        "comorbidities": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["firstName", "lastName", "dateOfBirth", "gender"]
     },
@@ -213,6 +214,110 @@
         "notes": { "type": "string" }
       },
       "required": ["consentId", "patientId", "type", "granted", "grantedAt", "grantedBy"]
+    },
+    "AIInference": {
+      "title": "AI Inference",
+      "type": "object",
+      "properties": {
+        "inferenceId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "model": { "type": "string" },
+        "modelVersion": { "type": "string" },
+        "inferenceType": { "type": "string", "enum": ["risk_assessment", "medication", "image_analysis", "chat"] },
+        "input": { "type": "object" },
+        "output": { "type": "object" },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected", "actioned"] },
+        "reviewedBy": { "type": "string" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["inferenceId", "patientId", "model", "inferenceType", "input", "output", "status", "createdAt", "createdBy"]
+    },
+    "RealtimeMetric": {
+      "title": "Real-time Metric",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "bp": { "$ref": "#/entities/BloodPressure" },
+        "pulse": { "type": "number" },
+        "spo2": { "type": "number" },
+        "ufRateMlPerHr": { "type": "number" },
+        "bloodFlowRate": { "type": "number" },
+        "deviceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "sessionId", "timestamp"]
+    },
+    "BloodPressure": {
+      "title": "Blood Pressure",
+      "type": "object",
+      "properties": {
+        "systolic": { "type": "number" },
+        "diastolic": { "type": "number" }
+      },
+      "required": ["systolic", "diastolic"]
+    },
+    "DigitalTwin": {
+      "title": "Digital Twin",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "baseline": { "type": "object" },
+        "embedding": { "type": "array", "items": { "type": "number" } },
+        "trends": { "type": "object" },
+        "lastUpdated": { "type": "string", "format": "date-time" },
+        "modelVersion": { "type": "string" }
+      },
+      "required": ["patientId", "lastUpdated"]
+    },
+    "ComplianceLog": {
+      "title": "Compliance Log",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "type": { "type": "string" },
+        "userId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "complianceStatus": { "type": "string", "enum": ["compliant", "violation", "review_needed"] },
+        "reviewedBy": { "type": "string" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "type", "action", "timestamp", "complianceStatus"]
+    },
+    "DataExport": {
+      "title": "Data Export",
+      "type": "object",
+      "properties": {
+        "exportId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "requestedBy": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "format": { "type": "string", "enum": ["pdf", "json", "csv"] },
+        "dataTypes": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "failed"] },
+        "downloadUrl": { "type": "string", "format": "uri" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["exportId", "requestedBy", "requestedAt", "format", "status"]
+    },
+    "ActiveSession": {
+        "title": "Active Session",
+        "type": "object",
+        "properties": {
+            "patientId": {"type": "string"},
+            "startTime": {"type": "string", "format": "date-time"},
+            "endTime": {"type": "string", "format": "date-time"}
+        },
+        "required": ["patientId", "startTime", "endTime"]
     }
   },
   "auth": {
@@ -250,6 +355,30 @@
     "/consents/{consentId}": {
       "schema": { "$ref": "#/entities/Consent" },
       "description": "Patient consents."
+    },
+    "/ai_inferences/{inferenceId}": {
+      "schema": { "$ref": "#/entities/AIInference" },
+      "description": "Records of AI model inferences."
+    },
+    "/realtime_metrics/{patientId}/streams/{streamId}": {
+      "schema": { "$ref": "#/entities/RealtimeMetric" },
+      "description": "Real-time biometric data streams for a patient session."
+    },
+    "/digital_twins/{patientId}": {
+      "schema": { "$ref": "#/entities/DigitalTwin" },
+      "description": "Digital twin model of a patient for predictive analytics."
+    },
+    "/compliance_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ComplianceLog" },
+      "description": "Logs for compliance and auditing purposes."
+    },
+    "/data_exports/{exportId}": {
+      "schema": { "$ref": "#/entities/DataExport" },
+      "description": "Records of data export requests and statuses."
+    },
+    "/active_sessions/{patientId}": {
+        "schema": { "$ref": "#/entities/ActiveSession" },
+        "description": "Tracks active patient dialysis sessions."
     }
   }
 }

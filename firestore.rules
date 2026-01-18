@@ -12,6 +12,24 @@ service cloud.firestore {
     function isOwnUser(userId) { return request.auth.uid == userId; }
     function isClinician() { return isDoctor() || isNurse() || isAdmin(); }
 
+    function hasImageConsent(patientId) {
+      let consent = get(/databases/$(database)/documents/users/$(patientId)).data.consents;
+      return consent.imageAnalysis == true;
+    }
+    
+    function hasAIConsent(patientId) {
+      let consent = get(/databases/$(database)/documents/users/$(patientId)).data.consents;
+      return consent.aiUse == true;
+    }
+    
+    function isDuringActiveSession(patientId) {
+      let now = request.time;
+      let activeSession = get(/databases/$(database)/documents/active_sessions/$(patientId));
+      return activeSession.exists && 
+             now >= activeSession.data.startTime && 
+             now <= activeSession.data.endTime;
+    }
+
     // Users collection
     match /users/{userId} {
       allow read: if isSignedIn() && (isAdmin() || isOwnUser(userId) || isClinician());
@@ -22,10 +40,27 @@ service cloud.firestore {
 
     // Treatment sessions
     match /treatment_sessions/{sessionId} {
-      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin());
+      allow create: if isSignedIn() && 
+        (isPatient() || isClinician() || isAdmin()) &&
+        (request.resource.data.accessSite.imageUrls == null || 
+         hasImageConsent(request.resource.data.patientId));
       allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || (isPatient() && resource.data.status == 'draft'));
       allow delete: if isAdmin();
+    }
+    
+    // AI Inferences rules
+    match /ai_inferences/{inferenceId} {
+      allow create: if isSignedIn() && 
+        (isClinician() || request.auth.uid == 'system') &&
+        hasAIConsent(request.resource.data.patientId);
+      allow read: if isSignedIn() && 
+        (isAdmin() || isClinician() || 
+         (isPatient() && resource.data.patientId == request.auth.uid));
+      allow update: if isSignedIn() && 
+        (isAdmin() || isDoctor()) &&
+        request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if false;
     }
 
     // Medications
@@ -73,6 +108,34 @@ service cloud.firestore {
       allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || isDoctor() || isOwnUser(resource.data.patientId));
       allow delete: if isAdmin();
+    }
+
+    // Real-time Metrics
+    match /realtime_metrics/{patientId}/streams/{streamId} {
+      allow create: if isSignedIn() && (isClinician() || isDuringActiveSession(patientId));
+      allow read: if isSignedIn() && (isClinician() || isOwnUser(patientId));
+      allow update, delete: if false;
+    }
+    
+    // Active Sessions
+    match /active_sessions/{patientId} {
+        allow read: if isSignedIn() && (isClinician() || isOwnUser(patientId));
+        allow create, update: if isSignedIn() && isClinician();
+        allow delete: if isSignedIn() && isClinician();
+    }
+    
+    // Digital Twins (system write only)
+    match /digital_twins/{patientId} {
+        allow read: if isSignedIn() && isClinician();
+        allow write: if false;
+    }
+
+    // Compliance & Data Export (admin only)
+    match /compliance_logs/{logId} {
+        allow read, write: if isSignedIn() && isAdmin();
+    }
+    match /data_exports/{exportId} {
+        allow read, write: if isSignedIn() && isAdmin();
     }
 
     // Fallback deny
