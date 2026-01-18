@@ -3,7 +3,7 @@
 import { doc, addDoc, updateDoc, collection, Firestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole, TreatmentSession } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -191,4 +191,64 @@ export function createTreatmentSession(firestore: Firestore, patientId: string, 
       errorEmitter.emit('permission-error', permissionError);
       throw serverError;
     });
+}
+
+
+/**
+ * Logs a patient's fluid intake.
+ */
+export function logFluidIntake(firestore: Firestore, patientId: string, quantity: number, type: 'water' | 'juice' | 'food' | 'other') {
+    const collectionRef = collection(firestore, 'fluid_intake');
+
+    const dataToSave: Omit<FluidIntake, 'id'> = {
+        entryId: uuidv4(),
+        patientId,
+        date: new Date().toISOString(),
+        items: [{
+            type,
+            quantity,
+            unit: 'ml',
+            time: new Date().toISOString(),
+        }],
+        totalMl: quantity,
+        createdAt: new Date().toISOString(),
+    };
+
+    return addDoc(collectionRef, dataToSave as any)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: collectionRef.path,
+                operation: 'create',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError;
+        });
+}
+
+
+/**
+ * Logs a patient's symptoms.
+ */
+export function logSymptom(firestore: Firestore, patientId: string, symptomData: { symptoms: string[], severity: number, notes?: string }) {
+    const collectionRef = collection(firestore, 'symptoms');
+
+    const dataToSave: Omit<SymptomLog, 'id'> = {
+        entryId: uuidv4(),
+        patientId,
+        date: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        ...symptomData,
+    };
+
+    return addDoc(collectionRef, dataToSave as any)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: collectionRef.path,
+                operation: 'create',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            throw serverError;
+        });
 }

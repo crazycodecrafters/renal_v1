@@ -13,15 +13,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import Link from "next/link";
-
-const mockSessions = [
-    { id: 's1', date: '2024-07-22T14:00:00Z', duration: 240, fluidRemoved: 3.5, status: 'Completed' },
-    { id: 's2', date: '2024-07-20T14:00:00Z', duration: 235, fluidRemoved: 3.2, status: 'Completed' },
-    { id: 's3', date: '2024-07-18T14:00:00Z', duration: 245, fluidRemoved: 3.8, status: 'Completed' },
-    { id: 's4', date: '2024-07-16T14:00:00Z', duration: 240, fluidRemoved: 3.4, status: 'Completed' },
-];
+import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collection, query, where, orderBy } from "firebase/firestore";
+import type { TreatmentSession } from "@/lib/types";
+import { format } from "date-fns";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SessionsPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const sessionsQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+        collection(firestore, 'treatment_sessions'),
+        where('patientId', '==', user.uid),
+        orderBy('date', 'desc')
+    );
+  }, [user, firestore]);
+
+  const { data: sessions, isLoading } = useCollection<TreatmentSession>(sessionsQuery);
+
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
         <div className="flex items-center justify-between">
@@ -44,25 +56,39 @@ export default function SessionsPage() {
                     <TableRow>
                         <TableHead>Date</TableHead>
                         <TableHead>Duration (min)</TableHead>
-                        <TableHead>Fluid Removed (L)</TableHead>
+                        <TableHead>Fluid Removed (mL)</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {mockSessions.map(session => (
+                    {isLoading && Array.from({length: 4}).map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-28" /></TableCell>
+                            <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
+                        </TableRow>
+                    ))}
+                    {sessions?.map(session => (
                         <TableRow key={session.id}>
-                            <TableCell className="font-medium">{new Date(session.date).toLocaleDateString()}</TableCell>
-                            <TableCell>{session.duration}</TableCell>
+                            <TableCell className="font-medium">{format(new Date(session.date), "PPP")}</TableCell>
+                            <TableCell>{session.durationMinutes}</TableCell>
                             <TableCell>{session.fluidRemoved}</TableCell>
                             <TableCell>
-                                <Badge>{session.status}</Badge>
+                                <Badge variant={session.status === 'completed' ? 'default' : 'secondary'} className="capitalize">{session.status.replace('_', ' ')}</Badge>
                             </TableCell>
                             <TableCell className="text-right">
                                 <Button variant="outline" size="sm">View Details</Button>
                             </TableCell>
                         </TableRow>
                     ))}
+                    {!isLoading && sessions?.length === 0 && (
+                         <TableRow>
+                            <TableCell colSpan={5} className="h-24 text-center">No sessions have been logged yet.</TableCell>
+                        </TableRow>
+                    )}
                 </TableBody>
             </Table>
         </CardContent>

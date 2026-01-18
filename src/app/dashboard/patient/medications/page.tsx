@@ -1,23 +1,76 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Pill, History, CheckCircle, XCircle, Bell } from "lucide-react";
+import { Pill, History, CheckCircle, Bell, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-
-const mockMedications = [
-    { id: 'med1', name: 'Epoetin alfa', dose: '10,000 units', frequency: '3x a week', status: 'taken' },
-    { id: 'med2', name: 'Venofer (iron sucrose)', dose: '100 mg', frequency: 'Weekly', status: 'taken' },
-    { id: 'med3', name: 'Renvela (sevelamer)', dose: '800 mg', frequency: 'With meals', status: 'missed' },
-    { id: 'med4', name: 'Lisinopril', dose: '10 mg', frequency: 'Daily', status: 'due' },
-    { id: 'med5', name: 'Calcitriol', dose: '0.25 mcg', frequency: 'Daily', status: 'due' },
-];
+import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, where, startOfDay, endOfDay } from "firebase/firestore";
+import type { Medication, MedicationLog } from "@/lib/types";
+import { logMedication } from "@/firebase/firestore/writes";
+import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function MedicationsPage() {
-  const takenCount = mockMedications.filter(m => m.status === 'taken').length;
-  const totalCount = mockMedications.length;
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const medicationsQuery = useMemoFirebase(() => {
+      if (!firestore || !user) return null;
+      return query(
+          collection(firestore, 'medications'),
+          where('patientId', '==', user.uid)
+      );
+  }, [firestore, user]);
+
+  const medicationLogsQuery = useMemoFirebase(() => {
+      if (!firestore || !user) return null;
+      const todayStart = startOfDay(new Date());
+      const todayEnd = endOfDay(new Date());
+      return query(
+          collection(firestore, 'medication_logs'),
+          where('patientId', '==', user.uid),
+          where('takenAt', '>=', todayStart.toISOString()),
+          where('takenAt', '<=', todayEnd.toISOString())
+      );
+  }, [firestore, user]);
+
+  const { data: medications, isLoading: medsLoading } = useCollection<Medication>(medicationsQuery);
+  const { data: medLogs, isLoading: logsLoading } = useCollection<MedicationLog>(medicationLogsQuery);
+
+  const isLoading = medsLoading || logsLoading;
+
+  const takenMedicationIds = new Set(medLogs?.map(log => log.medicationId) ?? []);
+  
+  // Note: 'missed' status logic would be more complex, involving time of day.
+  // For now, we'll just show 'taken' or 'due'.
+  const medicationStatuses = medications?.map(med => ({
+      ...med,
+      status: takenMedicationIds.has(med.medicationId) ? 'taken' : 'due',
+  })) ?? [];
+
+  const takenCount = takenMedicationIds.size;
+  const totalCount = medications?.length ?? 0;
   const adherence = totalCount > 0 ? (takenCount / totalCount) * 100 : 0;
+
+  const handleTakeMedication = async (medicationId: string, medicationName: string) => {
+    if (!firestore || !user) return;
+    try {
+        await logMedication(firestore, user.uid, medicationId, medicationName);
+        toast({
+            title: "Medication Logged",
+            description: `${medicationName} has been marked as taken.`,
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: "Logging Failed",
+            description: "Could not log medication. Please try again.",
+        });
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in-0 slide-in-from-bottom-4 duration-500">
@@ -33,32 +86,34 @@ export default function MedicationsPage() {
                         <CardTitle>Today's Adherence</CardTitle>
                     </CardHeader>
                     <CardContent className="text-center">
-                        <div className="text-5xl font-bold">{adherence.toFixed(0)}%</div>
-                        <Progress value={adherence} className="mt-2 h-2" />
-                        <p className="text-sm text-muted-foreground mt-2">{takenCount} of {totalCount} doses taken today.</p>
+                        {isLoading ? <Skeleton className="h-20 w-full" /> : (
+                            <>
+                                <div className="text-5xl font-bold">{adherence.toFixed(0)}%</div>
+                                <Progress value={adherence} className="mt-2 h-2" />
+                                <p className="text-sm text-muted-foreground mt-2">{takenCount} of {totalCount} doses taken today.</p>
+                            </>
+                        )}
                     </CardContent>
                 </Card>
                 <div className="md:col-span-2 space-y-4">
-                    {mockMedications.map(med => (
-                        <Card key={med.id} className={`flex items-center justify-between p-4 ${med.status === 'taken' ? 'bg-green-50/50' : med.status === 'missed' ? 'bg-red-50/50' : ''}`}>
+                    {isLoading && Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+                    {medicationStatuses.map(med => (
+                        <Card key={med.id} className={`flex items-center justify-between p-4 ${med.status === 'taken' ? 'bg-green-50/50' : ''}`}>
                             <div className="flex items-center gap-4">
                                 {med.status === 'taken' && <CheckCircle className="h-8 w-8 text-green-500" />}
-                                {med.status === 'missed' && <XCircle className="h-8 w-8 text-destructive" />}
-                                {med.status === 'due' && <Bell className="h-8 w-8 text-yellow-500" />}
+                                {med.status === 'due' && <Bell className="h-8 w-8 text-yellow-500 animate-pulse" />}
                                 <div>
                                     <p className="font-semibold">{med.name} - {med.dose}</p>
-                                    <p className="text-sm text-muted-foreground">{med.frequency}</p>
+                                    <p className="text-sm text-muted-foreground capitalize">{med.frequency}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Badge variant={
-                                    med.status === 'taken' ? 'default' : 
-                                    med.status === 'missed' ? 'destructive' : 'secondary'
-                                } className={`capitalize ${med.status === 'taken' ? 'bg-green-600' : ''}`}>{med.status}</Badge>
-                                {med.status === 'due' && <Button size="sm">Take Now</Button>}
+                                <Badge variant={med.status === 'taken' ? 'default' : 'secondary'} className={`capitalize ${med.status === 'taken' ? 'bg-green-600' : ''}`}>{med.status}</Badge>
+                                {med.status === 'due' && <Button size="sm" onClick={() => handleTakeMedication(med.medicationId, med.name)}>Take Now</Button>}
                             </div>
                         </Card>
                     ))}
+                    {!isLoading && medicationStatuses.length === 0 && <p className="text-center text-muted-foreground py-8">No medications prescribed.</p>}
                 </div>
             </div>
         </CardContent>
