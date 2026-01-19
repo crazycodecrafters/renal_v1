@@ -77,10 +77,12 @@ export default function SessionsPage() {
                             <TableCell>{session.durationMinutes}</TableCell>
                             <TableCell>{session.fluidRemoved}</TableCell>
                             <TableCell>
-                                <Badge variant={session.status === 'completed' ? 'default' : 'secondary'} className="capitalize">{session.status.replace('_', ' ')}</Badge>
+                                <Badge variant={session.status === 'completed' || session.status === 'approved' ? 'default' : 'secondary'} className="capitalize">{session.status.replace('_', ' ')}</Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                                <Button variant="outline" size="sm">View Details</Button>
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={`/dashboard/patient/sessions/${session.id}`}>View Details</Link>
+                                </Button>
                             </TableCell>
                         </TableRow>
                     ))}
