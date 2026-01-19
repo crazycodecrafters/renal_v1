@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, Calendar as CalendarIcon, ArrowLeft, ArrowRight } from 'lucide-react';
+import { AlertCircle, Calendar as CalendarIcon, ArrowLeft, ArrowRight, Users, Stethoscope, BriefcaseMedical, ShieldCheck } from 'lucide-react';
 import { createUserProfile } from '@/firebase/firestore/writes';
 import type { User, UserRole, UserProfile } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -170,7 +170,7 @@ export default function Page() {
             allergies: allergies.split(',').map(a => ({ allergen: a.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
             dialysisType,
             currentDryWeight: Number(currentWeight) || undefined,
-            primaryDiagnosis: primaryDiagnosis,
+            bloodType: 'O+', // Default value
         };
 
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -281,7 +281,6 @@ export default function Page() {
                 </Select>
             </div>
             <div className="space-y-2"><Label>Current Dry Weight (kg)</Label><Input type="number" value={currentWeight} onChange={(e) => setCurrentWeight(e.target.value)} /></div>
-            <div className="space-y-2 col-span-full"><Label>Primary Diagnosis</Label><Input value={primaryDiagnosis} onChange={(e) => setPrimaryDiagnosis(e.target.value)} placeholder="e.g., End Stage Renal Disease" /></div>
             <div className="space-y-2 col-span-full"><Label>Allergies (comma-separated)</Label><Textarea value={allergies} onChange={(e) => setAllergies(e.target.value)} placeholder="e.g., Penicillin, Peanuts" /></div>
             <div className="space-y-2 col-span-full"><Label>Existing Conditions (comma-separated)</Label><Textarea value={comorbidities} onChange={(e) => setComorbidities(e.target.value)} placeholder="e.g., Diabetes, Hypertension" /></div>
         </FormSection>
@@ -351,26 +350,34 @@ export default function Page() {
                       <div className="animate-in fade-in-0 slide-in-from-bottom-4 space-y-4">
                           <Label className="text-center block">First, tell us who you are.</Label>
                           <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="grid grid-cols-2 gap-4 pt-1">
-                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
-                                <RadioGroupItem value="patient" id="role-patient" className="sr-only" /> 
+                            <div>
+                              <RadioGroupItem value="patient" id="role-patient" className="sr-only peer" />
+                              <Label htmlFor="role-patient" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
                                 <Users className="h-8 w-8" />
                                 Patient
-                            </Label>
-                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
-                                <RadioGroupItem value="nurse" id="role-nurse" className="sr-only" /> 
+                              </Label>
+                            </div>
+                            <div>
+                              <RadioGroupItem value="nurse" id="role-nurse" className="sr-only peer" />
+                              <Label htmlFor="role-nurse" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
                                 <Stethoscope className="h-8 w-8" />
                                 Nurse
-                            </Label>
-                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
-                                <RadioGroupItem value="doctor" id="role-doctor" className="sr-only" /> 
+                              </Label>
+                            </div>
+                            <div>
+                              <RadioGroupItem value="doctor" id="role-doctor" className="sr-only peer" />
+                              <Label htmlFor="role-doctor" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
                                 <BriefcaseMedical className="h-8 w-8" />
                                 Doctor
-                            </Label>
-                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
-                                <RadioGroupItem value="admin" id="role-admin" className="sr-only" /> 
+                              </Label>
+                            </div>
+                            <div>
+                              <RadioGroupItem value="admin" id="role-admin" className="sr-only peer" />
+                              <Label htmlFor="role-admin" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
                                 <ShieldCheck className="h-8 w-8" />
                                 Admin
-                            </Label>
+                              </Label>
+                            </div>
                           </RadioGroup>
                       </div>
                   )}
@@ -403,4 +410,3 @@ export default function Page() {
     </div>
   );
 }
-
