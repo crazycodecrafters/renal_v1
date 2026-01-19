@@ -26,7 +26,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy } from "firebase/firestore";
-import { FluidIntake, User } from "@/lib/types";
+import { FluidIntake } from "@/lib/types";
 import { startOfDay, endOfDay } from "date-fns";
 import { logFluidIntake } from "@/firebase/firestore/writes";
 import { useToast } from "@/hooks/use-toast";
@@ -53,6 +53,10 @@ export default function FluidsPage() {
 
   const form = useForm<IntakeFormValues>({
     resolver: zodResolver(intakeFormSchema),
+    defaultValues: {
+        quantity: undefined,
+        type: undefined
+    }
   });
 
   const fluidIntakeQuery = useMemoFirebase(() => {
