@@ -109,9 +109,9 @@ export default function Page() {
   // Step 2: Medical
   const [dialysisType, setDialysisType] = useState<'Hemodialysis' | 'Peritoneal' | undefined>();
   const [currentWeight, setCurrentWeight] = useState('');
-  const [primaryDiagnosis, setPrimaryDiagnosis] = useState('');
   const [allergies, setAllergies] = useState('');
   const [comorbidities, setComorbidities] = useState('');
+  const [bloodType, setBloodType] = useState('');
   
   // Step 3: Contact
   const [phone, setPhone] = useState('');
@@ -170,7 +170,7 @@ export default function Page() {
             allergies: allergies.split(',').map(a => ({ allergen: a.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
             dialysisType,
             currentDryWeight: Number(currentWeight) || undefined,
-            bloodType: 'O+', // Default value
+            bloodType: bloodType,
         };
 
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -281,6 +281,7 @@ export default function Page() {
                 </Select>
             </div>
             <div className="space-y-2"><Label>Current Dry Weight (kg)</Label><Input type="number" value={currentWeight} onChange={(e) => setCurrentWeight(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Blood Type</Label><Input value={bloodType} onChange={(e) => setBloodType(e.target.value)} placeholder="e.g. O+"/></div>
             <div className="space-y-2 col-span-full"><Label>Allergies (comma-separated)</Label><Textarea value={allergies} onChange={(e) => setAllergies(e.target.value)} placeholder="e.g., Penicillin, Peanuts" /></div>
             <div className="space-y-2 col-span-full"><Label>Existing Conditions (comma-separated)</Label><Textarea value={comorbidities} onChange={(e) => setComorbidities(e.target.value)} placeholder="e.g., Diabetes, Hypertension" /></div>
         </FormSection>
@@ -351,32 +352,32 @@ export default function Page() {
                           <Label className="text-center block">First, tell us who you are.</Label>
                           <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="grid grid-cols-2 gap-4 pt-1">
                             <div>
-                              <RadioGroupItem value="patient" id="role-patient" className="sr-only peer" />
-                              <Label htmlFor="role-patient" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
-                                <Users className="h-8 w-8" />
-                                Patient
-                              </Label>
+                                <RadioGroupItem value="patient" id="role-patient" className="sr-only peer" />
+                                <Label htmlFor="role-patient" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                                    <Users className="h-8 w-8" />
+                                    Patient
+                                </Label>
                             </div>
-                            <div>
-                              <RadioGroupItem value="nurse" id="role-nurse" className="sr-only peer" />
-                              <Label htmlFor="role-nurse" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
-                                <Stethoscope className="h-8 w-8" />
-                                Nurse
-                              </Label>
+                             <div>
+                                <RadioGroupItem value="nurse" id="role-nurse" className="sr-only peer" />
+                                <Label htmlFor="role-nurse" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                                    <Stethoscope className="h-8 w-8" />
+                                    Nurse
+                                </Label>
                             </div>
-                            <div>
-                              <RadioGroupItem value="doctor" id="role-doctor" className="sr-only peer" />
-                              <Label htmlFor="role-doctor" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
-                                <BriefcaseMedical className="h-8 w-8" />
-                                Doctor
-                              </Label>
+                             <div>
+                                <RadioGroupItem value="doctor" id="role-doctor" className="sr-only peer" />
+                                <Label htmlFor="role-doctor" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                                    <BriefcaseMedical className="h-8 w-8" />
+                                    Doctor
+                                </Label>
                             </div>
-                            <div>
-                              <RadioGroupItem value="admin" id="role-admin" className="sr-only peer" />
-                              <Label htmlFor="role-admin" className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md cursor-pointer transition-all peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:border-primary">
-                                <ShieldCheck className="h-8 w-8" />
-                                Admin
-                              </Label>
+                             <div>
+                                <RadioGroupItem value="admin" id="role-admin" className="sr-only peer" />
+                                <Label htmlFor="role-admin" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                                    <ShieldCheck className="h-8 w-8" />
+                                    Admin
+                                </Label>
                             </div>
                           </RadioGroup>
                       </div>
@@ -403,6 +404,29 @@ export default function Page() {
                     </Button>
                 </CardFooter>
             </form>
+            {!isSignUp && (
+                <>
+                    <div className="relative my-6">
+                        <div className="absolute inset-0 flex items-center">
+                            <span className="w-full border-t" />
+                        </div>
+                        <div className="relative flex justify-center text-xs uppercase">
+                            <span className="bg-card px-2 text-muted-foreground">
+                                Quick Login (Demo)
+                            </span>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Button variant="outline" onClick={() => { setEmail('patient@apollo.com'); setPassword('password'); }}><Users className="mr-2 h-4 w-4" />Patient</Button>
+                        <Button variant="outline" onClick={() => { setEmail('nurse@apollo.com'); setPassword('password'); }}><Stethoscope className="mr-2 h-4 w-4" />Nurse</Button>
+                        <Button variant="outline" onClick={() => { setEmail('doctor@apollo.com'); setPassword('password'); }}><BriefcaseMedical className="mr-2 h-4 w-4" />Doctor</Button>
+                        <Button variant="outline" onClick={() => { setEmail('admin@apollo.com'); setPassword('password'); }}><ShieldCheck className="mr-2 h-4 w-4" />Admin</Button>
+                    </div>
+                    <p className="mt-3 text-center text-xs text-muted-foreground">
+                        <b>Note:</b> Use the 'Sign Up' flow to create these users first. Use '<b>password</b>' as the password.
+                    </p>
+                </>
+            )}
             </CardContent>
           </Card>
         )}
@@ -410,3 +434,4 @@ export default function Page() {
     </div>
   );
 }
+
