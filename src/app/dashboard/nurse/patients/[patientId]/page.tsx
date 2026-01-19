@@ -1,10 +1,11 @@
 'use client';
 
-import { notFound, useRouter } from "next/navigation";
+import { use, useMemo, useState } from "react";
+import { notFound, useRouter, useParams } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User as UserIcon, Cake, BriefcaseMedical, AlertTriangle } from "lucide-react";
+import { User as UserIcon, Cake, BriefcaseMedical, AlertTriangle, HeartPulse } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -15,16 +16,28 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import type { User, TreatmentSession, Alert } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, formatDistanceToNow } from "date-fns";
-import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { updateAlertStatus, updateSessionStatus } from "@/firebase/firestore/writes";
 import Link from "next/link";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine, ComposedChart } from 'recharts';
+import { ChartContainer, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
 
-export default function NursePatientDetailPage({ params }: { params: { patientId: string } }) {
+const chartConfig = {
+  preWeight: { label: "Pre-Weight (kg)", color: "hsl(var(--chart-2))" },
+  postWeight: { label: "Post-Weight (kg)", color: "hsl(var(--chart-1))" },
+  fluidRemoved: { label: "Fluid Removed (mL)", color: "hsl(var(--chart-3))" },
+  dryWeight: { label: "Dry Weight (kg)", color: "hsl(var(--destructive))" },
+  systolic: { label: "Systolic", color: "hsl(var(--chart-4))" },
+  diastolic: { label: "Diastolic", color: "hsl(var(--chart-5))" },
+} satisfies ChartConfig;
+
+
+export default function NursePatientDetailPage({ params: paramsPromise }: { params: { patientId: string } }) {
+  const params = use(Promise.resolve(paramsPromise));
   const { patientId } = params;
   const firestore = useFirestore();
   const { user: currentUser } = useAuth();
@@ -39,7 +52,7 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
 
   const sessionsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', patientId), orderBy('date', 'desc'));
+    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', patientId), orderBy('date', 'desc'), limit(15));
   }, [firestore, patientId]);
 
   const alertsQuery = useMemoFirebase(() => {
@@ -52,6 +65,19 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
   const isLoading = patientLoading || sessionsLoading || alertsLoading;
+  
+  const chartData = useMemo(() => {
+    if (!sessions) return [];
+    return sessions.map(s => ({
+        date: format(new Date(s.date), 'MMM d'),
+        preWeight: s.pre.weightKg,
+        postWeight: s.post.weightKg,
+        fluidRemoved: s.fluidRemoved,
+        preSystolic: s.pre.bp.systolic,
+        preDiastolic: s.pre.bp.diastolic,
+    })).reverse();
+  }, [sessions]);
+
 
   const handleUpdateSession = async (sessionId: string, status: 'approved' | 'rejected') => {
     if (!firestore || !currentUser) return;
@@ -90,6 +116,15 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
             <Skeleton className="h-4 w-48" />
           </div>
         </div>
+         <Card>
+            <CardHeader><Skeleton className="h-6 w-1/3" /></CardHeader>
+            <CardContent>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Skeleton className="h-[250px] w-full" />
+                    <Skeleton className="h-[250px] w-full" />
+                </div>
+            </CardContent>
+        </Card>
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">
             <Card>
@@ -113,6 +148,7 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
   }
   
   const calculateAge = (dob: string): number => {
+    if (!dob) return 0;
     const birthDate = new Date(dob);
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
@@ -129,24 +165,76 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
         <div className="flex items-center gap-4">
           <Avatar className="h-20 w-20 border-2 border-primary">
             <AvatarImage src={patient.profile.profileImageUrl} alt="Patient Avatar" />
-            <AvatarFallback>{patient.profile.firstName[0]}{patient.profile.lastName[0]}</AvatarFallback>
+            <AvatarFallback>{patient.profile.firstName?.[0]}{patient.profile.lastName?.[0]}</AvatarFallback>
           </Avatar>
           <div>
             <h1 className="text-3xl font-bold">{patient.profile.firstName} {patient.profile.lastName}</h1>
             <p className="text-muted-foreground flex items-center gap-4 flex-wrap">
               <span><UserIcon className="inline h-4 w-4 mr-1" />{patient.profile.gender}</span>
-              <span><Cake className="inline h-4 w-4 mr-1" />{calculateAge(patient.profile.dateOfBirth)} years old</span>
+              {patient.profile.dateOfBirth && <span><Cake className="inline h-4 w-4 mr-1" />{calculateAge(patient.profile.dateOfBirth)} years old</span>}
               <span><BriefcaseMedical className="inline h-4 w-4 mr-1" />{patient.clinic.clinicName}</span>
             </p>
           </div>
         </div>
          <Button asChild>
-            <Link href="/dashboard/patient/sessions/new">Start New Session</Link>
+            <Link href={`/dashboard/patient/sessions/new?patientId=${patientId}`}>Start New Session</Link>
           </Button>
       </div>
+
+       <Card>
+            <CardHeader>
+                <CardTitle>Health Dashboard</CardTitle>
+                <CardDescription>Recent trends from the last 15 sessions.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 md:grid-cols-1 lg:grid-cols-2">
+                <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                    <CardHeader className="p-0 mb-4">
+                        <CardTitle>Weight & Fluid Trends</CardTitle>
+                    </CardHeader>
+                    <ComposedChart data={chartData}>
+                        <CartesianGrid vertical={false} />
+                        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
+                        <YAxis yAxisId="weight" orientation="left" />
+                        <YAxis yAxisId="fluid" orientation="right" />
+                        <Tooltip content={<ChartTooltipContent />} />
+                        <Legend />
+                        <Bar yAxisId="fluid" dataKey="fluidRemoved" fill="var(--color-fluidRemoved)" radius={4} />
+                        <Line yAxisId="weight" type="monotone" dataKey="preWeight" stroke="var(--color-preWeight)" strokeWidth={2} dot={false} />
+                        <Line yAxisId="weight" type="monotone" dataKey="postWeight" stroke="var(--color-postWeight)" strokeWidth={2} dot={false} />
+                        {patient.profile.currentDryWeight && <ReferenceLine yAxisId="weight" y={patient.profile.currentDryWeight} label="Dry Weight" stroke="var(--color-dryWeight)" strokeDasharray="3 3" />}
+                    </ComposedChart>
+                </ChartContainer>
+                <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                     <CardHeader className="p-0 mb-4">
+                        <CardTitle>Pre-Session Blood Pressure</CardTitle>
+                    </CardHeader>
+                    <LineChart data={chartData}>
+                        <CartesianGrid vertical={false} />
+                        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
+                        <YAxis />
+                        <Tooltip content={<ChartTooltipContent indicator="dot"/>} />
+                        <Legend />
+                        <Line type="monotone" dataKey="preSystolic" name="Systolic" stroke="var(--color-systolic)" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="preDiastolic" name="Diastolic" stroke="var(--color-diastolic)" strokeWidth={2} dot={false} />
+                    </LineChart>
+                </ChartContainer>
+            </CardContent>
+        </Card>
         
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
+             {patient.profile.comorbidities && patient.profile.comorbidities.length > 0 && (
+                <Card>
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-base flex items-center gap-2"><HeartPulse/> Comorbidities</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex flex-wrap gap-2">
+                            {patient.profile.comorbidities.map(c => <Badge key={c.condition} variant="secondary">{c.condition}</Badge>)}
+                        </div>
+                    </CardContent>
+                </Card>
+             )}
             <Card>
                 <CardHeader>
                     <CardTitle>Recent Treatment Sessions</CardTitle>
