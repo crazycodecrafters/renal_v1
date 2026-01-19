@@ -1,3 +1,4 @@
+
 export type UserRole = 'patient' | 'nurse' | 'doctor' | 'admin';
 
 export interface Address {
@@ -46,6 +47,7 @@ export interface UserProfile {
     procedure: string;
     date: string;
   }[];
+  primaryDiagnosis?: string;
   
   // Dialysis Info (for patients)
   dialysisStartDate?: string;

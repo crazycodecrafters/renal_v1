@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import {
   Home,
@@ -10,7 +11,6 @@ import {
   LogOut,
   Bot,
   HeartPulse,
-  FlaskConical,
   Pill,
   BookOpen,
   MessageSquare,

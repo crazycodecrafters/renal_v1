@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -12,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, Calendar as CalendarIcon } from 'lucide-react';
+import { AlertCircle, Calendar as CalendarIcon, ArrowLeft, ArrowRight } from 'lucide-react';
 import { createUserProfile } from '@/firebase/firestore/writes';
 import type { User, UserRole, UserProfile } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -23,19 +24,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Progress } from '@/components/ui/progress';
 
 const FormSection = ({ title, description, children, delay }: { title?: string, description?: string, children: React.ReactNode, delay: number }) => (
-    <Card className="animate-in fade-in-0 slide-in-from-bottom-4" style={{ animationDelay: `${delay}ms`, animationFillMode: 'backwards', animationDuration: '500ms' }}>
-        {(title || description) && (
-            <CardHeader>
-                {title && <CardTitle>{title}</CardTitle>}
-                {description && <CardDescription>{description}</CardDescription>}
-            </CardHeader>
-        )}
-        <CardContent className="space-y-4">
+    <div className="animate-in fade-in-0 slide-in-from-bottom-4" style={{ animationDelay: `${delay}ms`, animationFillMode: 'backwards', animationDuration: '500ms' }}>
+        <CardHeader>
+            {title && <CardTitle>{title}</CardTitle>}
+            {description && <CardDescription>{description}</CardDescription>}
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
             {children}
         </CardContent>
-    </Card>
+    </div>
 );
 
 
@@ -60,26 +60,24 @@ function DashboardSelectionCard({ user, onLogout }: { user: User; onLogout: () =
   const dashboards = availableDashboards[user.role] || [];
 
   return (
-    <Card className="w-full max-w-sm animate-in fade-in-0 zoom-in-95">
-      <CardHeader className="text-center">
-        <div className="mx-auto mb-4">
-            <Avatar className="h-16 w-16">
-                <AvatarImage src={user.profile.profileImageUrl} alt="Avatar" />
-                <AvatarFallback>{user.profile.firstName?.[0]}{user.profile.lastName?.[0]}</AvatarFallback>
-            </Avatar>
-        </div>
-        <CardTitle>Welcome, {user.profile.firstName}!</CardTitle>
-        <CardDescription>You are logged in as a {user.role}. Select a dashboard to continue.</CardDescription>
+    <Card className="w-full max-w-md animate-in fade-in-0 zoom-in-95 shadow-2xl">
+      <CardHeader className="text-center p-8">
+        <Avatar className="h-24 w-24 mx-auto mb-4 border-4 border-primary/20 shadow-md">
+            <AvatarImage src={user.profile.profileImageUrl} alt="Avatar" />
+            <AvatarFallback className="text-3xl">{user.profile.firstName?.[0]}{user.profile.lastName?.[0]}</AvatarFallback>
+        </Avatar>
+        <CardTitle className="text-3xl">Welcome, {user.profile.firstName}!</CardTitle>
+        <CardDescription className="text-lg">You are logged in as a {user.role}.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-col gap-3 px-8">
         {dashboards.map((d) => (
-          <Button key={d.href} onClick={() => handleNavigation(d.href)} size="lg">
+          <Button key={d.href} onClick={() => handleNavigation(d.href)} size="lg" className="text-lg py-6">
             {d.label}
           </Button>
         ))}
       </CardContent>
-      <CardFooter className="flex-col gap-4 pt-4">
-        <Button variant="link" onClick={onLogout}>
+      <CardFooter className="px-8 pb-8 pt-4">
+        <Button variant="link" onClick={onLogout} className="w-full">
           Not you? Log out
         </Button>
       </CardFooter>
@@ -95,34 +93,47 @@ export default function Page() {
   const { toast } = useToast();
 
   const [isSignUp, setIsSignUp] = useState(false);
-  
-  // Form State
+  const [signupStep, setSignupStep] = useState(0);
+
+  // Step 0
+  const [role, setRole] = useState<UserRole>('patient');
+
+  // Step 1: Account
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('patient');
-  
-  // Personal Info
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState<Date>();
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other' | 'Prefer not to say'>('Male');
+
+  // Step 2: Medical
+  const [dialysisType, setDialysisType] = useState<'Hemodialysis' | 'Peritoneal' | undefined>();
+  const [currentWeight, setCurrentWeight] = useState('');
+  const [primaryDiagnosis, setPrimaryDiagnosis] = useState('');
+  const [allergies, setAllergies] = useState('');
+  const [comorbidities, setComorbidities] = useState('');
   
-  // Contact Info
+  // Step 3: Contact
   const [phone, setPhone] = useState('');
   const [street1, setStreet1] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [zipCode, setZipCode] = useState('');
 
-  // Medical Info
-  const [comorbidities, setComorbidities] = useState('');
-  const [allergies, setAllergies] = useState('');
-  const [bloodType, setBloodType] = useState('');
-
-
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState<User | null>(null);
+
+  const totalPatientSteps = 3;
+
+  const handleNextStep = () => {
+    setError(null);
+    if (signupStep === 0 && !role) {
+      setError("Please select a role to continue.");
+      return;
+    }
+    setSignupStep(prev => prev + 1);
+  }
 
   const handleAuthAction = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,13 +141,19 @@ export default function Page() {
       setError('Firebase is not initialized. Please try again later.');
       return;
     }
+
+    if (isSignUp && signupStep < totalPatientSteps && role === 'patient') {
+      handleNextStep();
+      return;
+    }
+    
     setIsLoading(true);
     setError(null);
 
     try {
       let userId: string;
       if (isSignUp) {
-        if (!dateOfBirth) {
+        if (!dateOfBirth && role === 'patient') {
             setError('Please provide your date of birth.');
             setIsLoading(false);
             return;
@@ -145,13 +162,15 @@ export default function Page() {
         const profileData: Omit<UserProfile, 'profileImageUrl' | 'primaryEmail'> = {
             firstName,
             lastName,
-            dateOfBirth: dateOfBirth.toISOString(),
+            dateOfBirth: dateOfBirth?.toISOString() || '',
             gender,
             primaryPhone: phone,
             address: { street1, city, state, zipCode, country: 'USA' },
-            comorbidities: comorbidities.split(',').map(s => ({ condition: s.trim() })).filter(c => c.condition),
-            allergies: allergies.split(',').map(s => ({ allergen: s.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
-            bloodType,
+            comorbidities: comorbidities.split(',').map(c => ({ condition: c.trim() })).filter(c => c.condition),
+            allergies: allergies.split(',').map(a => ({ allergen: a.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
+            dialysisType,
+            currentDryWeight: Number(currentWeight) || undefined,
+            primaryDiagnosis: primaryDiagnosis,
         };
 
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -224,165 +243,164 @@ export default function Page() {
     setPassword('');
     setError(null);
   };
+  
+  const renderPatientSignup = () => (
+    <>
+      <Progress value={(signupStep / totalPatientSteps) * 100} className="w-full h-2 mb-4" />
+      
+      {signupStep === 1 && (
+         <FormSection title="Step 1: Account Setup" description="Create your login and tell us who you are." delay={100}>
+            <div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>Password</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>First Name</Label><Input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>Last Name</Label><Input value={lastName} onChange={(e) => setLastName(e.target.value)} required /></div>
+            <div className="space-y-2 col-span-full">
+                <Label>Date of Birth</Label>
+                <Popover>
+                    <PopoverTrigger asChild><Button variant="outline" className={cn("w-full justify-start text-left font-normal",!dateOfBirth && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{dateOfBirth ? format(dateOfBirth, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger>
+                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dateOfBirth} onSelect={setDateOfBirth} captionLayout="dropdown-buttons" fromYear={1920} toYear={new Date().getFullYear()} initialFocus /></PopoverContent>
+                </Popover>
+            </div>
+            <div className="space-y-2 col-span-full">
+                <Label>Gender</Label>
+                <Select onValueChange={(v) => setGender(v as any)} defaultValue={gender}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem><SelectItem value="Prefer not to say">Prefer not to say</SelectItem></SelectContent>
+                </Select>
+            </div>
+        </FormSection>
+      )}
 
-  const presetLogins: { email: string; pass: string, role: UserRole }[] = [
-    { email: 'patient@apollo.com', pass: 'password', role: 'patient' },
-    { email: 'nurse@apollo.com', pass: 'password', role: 'nurse' },
-    { email: 'doctor@apollo.com', pass: 'password', role: 'doctor' },
-    { email: 'admin@apollo.com', pass: 'password', role: 'admin' },
-  ];
+      {signupStep === 2 && (
+        <FormSection title="Step 2: Medical Basics" description="Please provide some essential health information." delay={100}>
+             <div className="space-y-2 col-span-full">
+                <Label>Dialysis Type</Label>
+                <Select onValueChange={(v) => setDialysisType(v as any)} value={dialysisType}>
+                    <SelectTrigger><SelectValue placeholder="Select type"/></SelectTrigger>
+                    <SelectContent><SelectItem value="Hemodialysis">Hemodialysis</SelectItem><SelectItem value="Peritoneal">Peritoneal</SelectItem></SelectContent>
+                </Select>
+            </div>
+            <div className="space-y-2"><Label>Current Dry Weight (kg)</Label><Input type="number" value={currentWeight} onChange={(e) => setCurrentWeight(e.target.value)} /></div>
+            <div className="space-y-2 col-span-full"><Label>Primary Diagnosis</Label><Input value={primaryDiagnosis} onChange={(e) => setPrimaryDiagnosis(e.target.value)} placeholder="e.g., End Stage Renal Disease" /></div>
+            <div className="space-y-2 col-span-full"><Label>Allergies (comma-separated)</Label><Textarea value={allergies} onChange={(e) => setAllergies(e.target.value)} placeholder="e.g., Penicillin, Peanuts" /></div>
+            <div className="space-y-2 col-span-full"><Label>Existing Conditions (comma-separated)</Label><Textarea value={comorbidities} onChange={(e) => setComorbidities(e.target.value)} placeholder="e.g., Diabetes, Hypertension" /></div>
+        </FormSection>
+      )}
 
-  const handlePresetLogin = (preset: typeof presetLogins[0]) => {
-    setEmail(preset.email);
-    setPassword(preset.pass);
-  }
+      {signupStep === 3 && (
+         <FormSection title="Step 3: Contact Info" description="How can we reach you?" delay={100}>
+            <div className="space-y-2"><Label>Phone Number</Label><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Street Address</Label><Input value={street1} onChange={(e) => setStreet1(e.target.value)} /></div>
+            <div className="space-y-2"><Label>City</Label><Input value={city} onChange={(e) => setCity(e.target.value)} /></div>
+            <div className="space-y-2"><Label>State</Label><Input value={state} onChange={(e) => setState(e.target.value)} /></div>
+            <div className="space-y-2"><Label>ZIP Code</Label><Input value={zipCode} onChange={(e) => setZipCode(e.target.value)} /></div>
+        </FormSection>
+      )}
+    </>
+  );
+
+  const renderOtherSignup = () => (
+      <FormSection title="Create Your Account" description={`Complete the fields below to register as a ${role}.`} delay={100}>
+        <div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Password</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>First Name</Label><Input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Last Name</Label><Input value={lastName} onChange={(e) => setLastName(e.target.value)} required /></div>
+      </FormSection>
+  );
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="flex flex-col gap-8 w-full max-w-md">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 from-primary/10 to-background bg-gradient-to-br">
+      <div className="flex flex-col gap-4 w-full max-w-md">
         {loggedInUser ? (
             <DashboardSelectionCard user={loggedInUser} onLogout={handleLogout} />
         ) : (
-            <>
-                <div className="flex flex-col items-center text-center">
-                    <Logo />
-                    <h1 className="text-2xl font-bold mt-4">
-                        {isSignUp ? 'Create Your Apollo Account' : 'Welcome to Apollo'}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        {isSignUp ? 'A few more details to get you set up.' : 'Sign in to manage your dialysis care.'}
-                    </p>
-                </div>
+          <Card className="w-full shadow-2xl animate-in fade-in-0 zoom-in-95">
+            <CardHeader className="text-center">
+                <Logo className="mx-auto" />
+                <CardTitle className="text-2xl font-bold mt-4">
+                    {isSignUp ? 'Create Your Apollo Account' : 'Welcome to Apollo'}
+                </CardTitle>
+                <CardDescription>
+                    {isSignUp ? 'A few details to get you set up.' : 'Sign in to manage your dialysis care.'}
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+            <form onSubmit={handleAuthAction} className="space-y-6">
+                {error && (
+                <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>{isSignUp ? 'Sign Up' : 'Login'} Failed</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                </Alert>
+                )}
+
+                {!isSignUp ? (
+                   <div className="space-y-4">
+                      <div className="space-y-2">
+                          <Label htmlFor="email">Email</Label>
+                          <Input id="email" type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isLoading} />
+                      </div>
+                      <div className="space-y-2">
+                          <Label htmlFor="password">Password</Label>
+                          <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
+                      </div>
+                   </div>
+                ) : (
+                  <>
+                  {signupStep === 0 && (
+                      <div className="animate-in fade-in-0 slide-in-from-bottom-4 space-y-4">
+                          <Label className="text-center block">First, tell us who you are.</Label>
+                          <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="grid grid-cols-2 gap-4 pt-1">
+                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
+                                <RadioGroupItem value="patient" id="role-patient" className="sr-only" /> 
+                                <Users className="h-8 w-8" />
+                                Patient
+                            </Label>
+                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
+                                <RadioGroupItem value="nurse" id="role-nurse" className="sr-only" /> 
+                                <Stethoscope className="h-8 w-8" />
+                                Nurse
+                            </Label>
+                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
+                                <RadioGroupItem value="doctor" id="role-doctor" className="sr-only" /> 
+                                <BriefcaseMedical className="h-8 w-8" />
+                                Doctor
+                            </Label>
+                            <Label className="flex flex-col items-center justify-center gap-2 p-4 border rounded-md has-[:checked]:bg-primary/10 has-[:checked]:border-primary cursor-pointer transition-all">
+                                <RadioGroupItem value="admin" id="role-admin" className="sr-only" /> 
+                                <ShieldCheck className="h-8 w-8" />
+                                Admin
+                            </Label>
+                          </RadioGroup>
+                      </div>
+                  )}
+
+                  {signupStep > 0 && (
+                    role === 'patient' ? renderPatientSignup() : renderOtherSignup()
+                  )}
+                  </>
+                )}
                 
-                <form onSubmit={handleAuthAction} className="space-y-6">
-                   {error && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertTitle>{isSignUp ? 'Sign Up' : 'Login'} Failed</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
-                    )}
-
-                    <FormSection delay={100}>
-                         <div className="space-y-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input id="email" type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isLoading} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="password">Password</Label>
-                            <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
-                        </div>
-                    </FormSection>
-                    
-                    {isSignUp && (
-                    <>
-                        <FormSection title="Personal Details" delay={200}>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="firstName">First Name</Label>
-                                    <Input id="firstName" required value={firstName} onChange={(e) => setFirstName(e.target.value)} disabled={isLoading} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="lastName">Last Name</Label>
-                                    <Input id="lastName" required value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={isLoading} />
-                                </div>
-                            </div>
-                             <div className="space-y-2">
-                                <Label>Date of Birth</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                    <Button
-                                        variant={"outline"}
-                                        className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !dateOfBirth && "text-muted-foreground"
-                                        )}
-                                    >
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {dateOfBirth ? format(dateOfBirth, "PPP") : <span>Pick a date</span>}
-                                    </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                        mode="single"
-                                        selected={dateOfBirth}
-                                        onSelect={setDateOfBirth}
-                                        captionLayout="dropdown-buttons"
-                                        fromYear={1920}
-                                        toYear={new Date().getFullYear()}
-                                        initialFocus
-                                    />
-                                    </PopoverContent>
-                                </Popover>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Gender</Label>
-                                <Select onValueChange={(v) => setGender(v as any)} defaultValue={gender}>
-                                    <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Male">Male</SelectItem>
-                                        <SelectItem value="Female">Female</SelectItem>
-                                        <SelectItem value="Other">Other</SelectItem>
-                                        <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </FormSection>
-
-                        <FormSection title="Contact Information" delay={300}>
-                             <div className="space-y-2">
-                                <Label htmlFor="phone">Phone Number</Label>
-                                <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={isLoading} />
-                             </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="street1">Address</Label>
-                                <Input id="street1" placeholder="Street Address" value={street1} onChange={(e) => setStreet1(e.target.value)} disabled={isLoading} />
-                             </div>
-                             <div className="grid grid-cols-3 gap-4">
-                                <Input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} disabled={isLoading} />
-                                <Input placeholder="State" value={state} onChange={(e) => setState(e.target.value)} disabled={isLoading} />
-                                <Input placeholder="ZIP Code" value={zipCode} onChange={(e) => setZipCode(e.target.value)} disabled={isLoading} />
-                             </div>
-                        </FormSection>
-
-                         <FormSection title="Critical Medical Information" delay={400}>
-                              <div className="space-y-2">
-                                <Label htmlFor="bloodType">Blood Type</Label>
-                                <Input id="bloodType" placeholder="e.g., O+" value={bloodType} onChange={(e) => setBloodType(e.target.value)} disabled={isLoading} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="allergies">Allergies (comma-separated)</Label>
-                                <Textarea id="allergies" placeholder="e.g., Penicillin, Peanuts" value={allergies} onChange={(e) => setAllergies(e.target.value)} disabled={isLoading} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="comorbidities">Existing Conditions (comma-separated)</Label>
-                                <Textarea id="comorbidities" placeholder="e.g., Diabetes, Hypertension" value={comorbidities} onChange={(e) => setComorbidities(e.target.value)} disabled={isLoading} />
-                            </div>
-                        </FormSection>
-                         <FormSection title="Account Role" delay={500}>
-                            <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-1">
-                                <div><Label className="flex items-center gap-2 p-3 border rounded-md has-[:checked]:bg-accent has-[:checked]:border-primary"><RadioGroupItem value="patient" id="role-patient" /> Patient</Label></div>
-                                <div><Label className="flex items-center gap-2 p-3 border rounded-md has-[:checked]:bg-accent has-[:checked]:border-primary"><RadioGroupItem value="nurse" id="role-nurse" /> Nurse</Label></div>
-                                <div><Label className="flex items-center gap-2 p-3 border rounded-md has-[:checked]:bg-accent has-[:checked]:border-primary"><RadioGroupItem value="doctor" id="role-doctor" /> Doctor</Label></div>
-                                <div><Label className="flex items-center gap-2 p-3 border rounded-md has-[:checked]:bg-accent has-[:checked]:border-primary"><RadioGroupItem value="admin" id="role-admin" /> Admin</Label></div>
-                            </RadioGroup>
-                         </FormSection>
-                    </>
-                    )}
-                    
-                    <CardFooter className="flex flex-col gap-4 p-0 pt-6">
-                        <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-                        {isLoading ? 'Processing...' : (isSignUp ? 'Create Account' : 'Sign In')}
-                        </Button>
-                        <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setError(null); }}>
-                        {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
-                        </Button>
-                    </CardFooter>
-                </form>
-            </>
+                <CardFooter className="flex flex-col gap-4 p-0 pt-2">
+                   <div className="w-full flex items-center gap-2">
+                     {(isSignUp && signupStep > 0) && <Button type="button" variant="outline" size="lg" onClick={() => setSignupStep(prev => prev - 1)}><ArrowLeft/>Back</Button>}
+                     <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+                       {isLoading ? 'Processing...' : 
+                        isSignUp ? (signupStep === 0 || (role ==='patient' && signupStep < totalPatientSteps) ? 'Next' : 'Create Account') :
+                        'Sign In'
+                       }
+                     </Button>
+                   </div>
+                    <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setSignupStep(0); setError(null); }}>
+                    {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
+                    </Button>
+                </CardFooter>
+            </form>
+            </CardContent>
+          </Card>
         )}
       </div>
-
     </div>
   );
 }
+
