@@ -21,22 +21,23 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 
 export default function PatientDetailPage({ params }: { params: { patientId: string } }) {
+  const { patientId } = params;
   const firestore = useFirestore();
 
   const patientDocRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'users', params.patientId);
-  }, [firestore, params.patientId]);
+    return doc(firestore, 'users', patientId);
+  }, [firestore, patientId]);
 
   const sessionsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', params.patientId), orderBy('date', 'desc'));
-  }, [firestore, params.patientId]);
+    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', patientId), orderBy('date', 'desc'));
+  }, [firestore, patientId]);
 
   const alertsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'alerts'), where('patientId', '==', params.patientId), where('status', '==', 'open'));
-  }, [firestore, params.patientId]);
+    return query(collection(firestore, 'alerts'), where('patientId', '==', patientId), where('status', '==', 'open'));
+  }, [firestore, patientId]);
 
   const { data: patient, isLoading: patientLoading } = useDoc<User>(patientDocRef);
   const { data: sessions, isLoading: sessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
@@ -109,7 +110,7 @@ export default function PatientDetailPage({ params }: { params: { patientId: str
             </CardHeader>
             <CardContent>
                 <div className="flex flex-wrap gap-2">
-                    {patient.profile.comorbidities.map(c => <Badge key={c} variant="secondary">{c}</Badge>)}
+                    {patient.profile.comorbidities.map(c => <Badge key={c.condition} variant="secondary">{c.condition}</Badge>)}
                 </div>
             </CardContent>
         </Card>

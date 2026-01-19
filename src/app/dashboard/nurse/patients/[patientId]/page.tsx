@@ -25,6 +25,7 @@ import { updateAlertStatus, updateSessionStatus } from "@/firebase/firestore/wri
 import Link from "next/link";
 
 export default function NursePatientDetailPage({ params }: { params: { patientId: string } }) {
+  const { patientId } = params;
   const firestore = useFirestore();
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
@@ -33,18 +34,18 @@ export default function NursePatientDetailPage({ params }: { params: { patientId
 
   const patientDocRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'users', params.patientId);
-  }, [firestore, params.patientId]);
+    return doc(firestore, 'users', patientId);
+  }, [firestore, patientId]);
 
   const sessionsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', params.patientId), orderBy('date', 'desc'));
-  }, [firestore, params.patientId]);
+    return query(collection(firestore, 'treatment_sessions'), where('patientId', '==', patientId), orderBy('date', 'desc'));
+  }, [firestore, patientId]);
 
   const alertsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'alerts'), where('patientId', '==', params.patientId), where('status', '==', 'open'));
-  }, [firestore, params.patientId]);
+    return query(collection(firestore, 'alerts'), where('patientId', '==', patientId), where('status', '==', 'open'));
+  }, [firestore, patientId]);
 
   const { data: patient, isLoading: patientLoading } = useDoc<User>(patientDocRef);
   const { data: sessions, isLoading: sessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);

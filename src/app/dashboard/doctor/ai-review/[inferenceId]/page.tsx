@@ -34,6 +34,7 @@ function RiskIndicator({ level }: { level: string }) {
 }
 
 export default function AiReviewDetailPage({ params }: { params: { inferenceId: string }}) {
+    const { inferenceId } = params;
     const router = useRouter();
     const { toast } = useToast();
     const firestore = useFirestore();
@@ -43,8 +44,8 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
 
     const inferenceDocRef = useMemoFirebase(() => {
         if (!firestore) return null;
-        return doc(firestore, 'ai_inferences', params.inferenceId);
-    }, [firestore, params.inferenceId]);
+        return doc(firestore, 'ai_inferences', inferenceId);
+    }, [firestore, inferenceId]);
 
     const { data: inference, isLoading: inferenceLoading } = useDoc<AIInference>(inferenceDocRef);
 
@@ -61,7 +62,7 @@ export default function AiReviewDetailPage({ params }: { params: { inferenceId: 
         if (!firestore || !currentUser) return;
         setIsSubmitting(true);
         try {
-            await updateInferenceStatus(firestore, params.inferenceId, status, currentUser.uid, notes);
+            await updateInferenceStatus(firestore, inferenceId, status, currentUser.uid, notes);
             toast({
                 title: `Inference ${status}`,
                 description: `The AI recommendation has been marked as ${status}.`,
