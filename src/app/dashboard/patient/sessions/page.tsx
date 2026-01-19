@@ -2,22 +2,13 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { HeartPulse, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import Link from "next/link";
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy } from "firebase/firestore";
 import type { TreatmentSession } from "@/lib/types";
-import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SessionHistoryItem } from "@/components/dashboard/patient/session-history-item";
 
 export default function SessionsPage() {
   const { user } = useUser();
@@ -50,49 +41,21 @@ export default function SessionsPage() {
             <CardTitle>Session History</CardTitle>
             <CardDescription>Your complete record of past dialysis treatments.</CardDescription>
         </CardHeader>
-        <CardContent>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Duration (min)</TableHead>
-                        <TableHead>Fluid Removed (mL)</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {isLoading && Array.from({length: 4}).map((_, i) => (
-                        <TableRow key={i}>
-                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                            <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                            <TableCell><Skeleton className="h-6 w-28" /></TableCell>
-                            <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
-                        </TableRow>
-                    ))}
-                    {sessions?.map(session => (
-                        <TableRow key={session.id}>
-                            <TableCell className="font-medium">{format(new Date(session.date), "PPP")}</TableCell>
-                            <TableCell>{session.durationMinutes}</TableCell>
-                            <TableCell>{session.fluidRemoved}</TableCell>
-                            <TableCell>
-                                <Badge variant={session.status === 'completed' || session.status === 'approved' ? 'default' : 'secondary'} className="capitalize">{session.status.replace('_', ' ')}</Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                                <Button asChild variant="outline" size="sm">
-                                    <Link href={`/dashboard/patient/sessions/${session.id}`}>View Details</Link>
-                                </Button>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                    {!isLoading && sessions?.length === 0 && (
-                         <TableRow>
-                            <TableCell colSpan={5} className="h-24 text-center">No sessions have been logged yet.</TableCell>
-                        </TableRow>
-                    )}
-                </TableBody>
-            </Table>
+        <CardContent className="p-4 space-y-3">
+            {isLoading && Array.from({length: 4}).map((_, i) => (
+                 <Card key={i} className="p-4"><Skeleton className="h-16 w-full" /></Card>
+            ))}
+            {sessions?.map(session => (
+                <SessionHistoryItem key={session.id} session={session} />
+            ))}
+            {!isLoading && sessions?.length === 0 && (
+                 <div className="text-center text-muted-foreground py-16">
+                    <p className="mb-2">No sessions have been logged yet.</p>
+                     <Button asChild variant="link">
+                        <Link href="/dashboard/patient/sessions/new">Log your first session</Link>
+                    </Button>
+                </div>
+            )}
         </CardContent>
       </Card>
     </div>
