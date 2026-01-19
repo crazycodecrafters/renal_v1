@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { logMedication } from '@/firebase/firestore/writes';
 import { useToast } from '@/hooks/use-toast';
 import { CareTeamCard } from '@/components/dashboard/care-team-card';
+import { SessionHistoryItem } from '@/components/dashboard/patient/session-history-item';
 
 const StatCard = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
     <Card>
@@ -76,7 +77,7 @@ export default function PatientDashboard() {
       collection(firestore, 'treatment_sessions'),
       where('patientId', '==', user.uid),
       orderBy('date', 'desc'),
-      limit(5)
+      limit(3)
     );
   }, [firestore, user]);
 
@@ -176,9 +177,8 @@ export default function PatientDashboard() {
                         <CardTitle>Recent Treatment Sessions</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
                     </CardContent>
                 </Card>
                  <Card className="lg:col-span-2">
@@ -265,27 +265,19 @@ export default function PatientDashboard() {
                 <Link href="/dashboard/patient/sessions">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
             </Button>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {sessions && sessions.map(session => (
-              <div key={session.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
-                  <div className="flex items-center gap-4">
-                    <div className="text-center bg-muted p-2 rounded-md w-16">
-                        <p className="font-bold text-lg">{format(new Date(session.date), 'dd')}</p>
-                        <p className="text-xs text-muted-foreground">{format(new Date(session.date), 'EEE')}</p>
-                    </div>
-                    <div className="flex gap-6 text-sm">
-                       <div><span className="text-muted-foreground">Duration:</span> {session.durationMinutes} min</div>
-                       <div><span className="text-muted-foreground">Fluid Removed:</span> {session.fluidRemoved} ml</div>
-                       {session.post && <div><span className="text-muted-foreground">Post-BP:</span> {session.post.bp.systolic}/{session.post.bp.diastolic}</div>}
-                    </div>
-                  </div>
-                   <div className="flex items-center gap-4">
-                    <Badge variant={session.status === 'completed' || session.status === 'approved' ? 'default' : 'secondary'} className={`capitalize ${session.status === 'completed' || session.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{session.status.replace('_', ' ')}</Badge>
-                    <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                   </div>
-              </div>  
-            ))}
-             {sessions?.length === 0 && <p className="text-muted-foreground text-center py-8">No recent sessions found.</p>}
+          <CardContent className="space-y-3">
+             {sessions && sessions.length > 0 ? (
+                sessions.map(session => (
+                    <SessionHistoryItem key={session.id} session={session} />
+                ))
+            ) : (
+                <div className="text-center text-muted-foreground py-8">
+                    <p>No recent sessions found.</p>
+                    <Button asChild variant="link" className="mt-2">
+                        <Link href="/dashboard/patient/sessions/new">Log your first session</Link>
+                    </Button>
+                </div>
+            )}
           </CardContent>
         </Card>
         

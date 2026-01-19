@@ -1,11 +1,12 @@
 
 'use client';
 
-import { doc, addDoc, updateDoc, collection, Firestore, setDoc } from 'firebase/firestore';
+import { doc, addDoc, updateDoc, collection, Firestore, setDoc, getDocs, query, where } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog, UserProfile } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
+import { startOfDay, endOfDay } from 'date-fns';
 
 /**
  * Creates an audit log entry. This is a critical function for compliance.
@@ -245,14 +246,14 @@ export async function createTreatmentSession(firestore: Firestore, patientId: st
 
 
 /**
- * Logs a patient's fluid intake.
+ * Logs a patient's fluid intake and creates an alert if the daily limit is exceeded.
  */
 export async function logFluidIntake(firestore: Firestore, patientId: string, quantity: number, type: 'water' | 'juice' | 'food' | 'other') {
     const entryId = uuidv4();
     const docRef = doc(firestore, 'fluid_intake', entryId);
 
     const dataToSave: Omit<FluidIntake, 'id'> = {
-        entryId: entryId,
+        entryId,
         patientId,
         date: new Date().toISOString(),
         items: [{
@@ -268,6 +269,46 @@ export async function logFluidIntake(firestore: Firestore, patientId: string, qu
     try {
         await setDoc(docRef, dataToSave as any);
         await createAuditLog(firestore, patientId, 'log_fluid_intake', { id: entryId, type: 'fluid_intake' }, { quantity, type });
+        
+        // Check total daily intake and create alert if necessary
+        const dailyLimit = 1500;
+        const todayStart = startOfDay(new Date());
+        const todayEnd = endOfDay(new Date());
+
+        const todaysIntakeQuery = query(
+          collection(firestore, 'fluid_intake'),
+          where('patientId', '==', patientId),
+          where('date', '>=', todayStart.toISOString()),
+          where('date', '<=', todayEnd.toISOString())
+        );
+
+        const querySnapshot = await getDocs(todaysIntakeQuery);
+        let totalIntakeToday = 0;
+        querySnapshot.forEach((doc) => {
+          totalIntakeToday += doc.data().totalMl;
+        });
+
+        if (totalIntakeToday > dailyLimit) {
+            const alertQuery = query(
+                collection(firestore, 'alerts'),
+                where('patientId', '==', patientId),
+                where('code', '==', 'WEIGHT_GAIN'), // Re-using this code for fluid overload
+                where('createdAt', '>=', todayStart.toISOString())
+            );
+            
+            const existingAlertSnapshot = await getDocs(alertQuery);
+            if (existingAlertSnapshot.empty) {
+                // No fluid overload alert for today yet, create one
+                await createAlert(firestore, {
+                  patientId: patientId,
+                  severity: 'medium',
+                  code: 'WEIGHT_GAIN', 
+                  message: `Exceeded daily fluid limit of ${dailyLimit}mL. Current intake: ${totalIntakeToday}mL.`,
+                  status: 'open',
+                });
+            }
+        }
+
     } catch (serverError) {
         const permissionError = new FirestorePermissionError({
             path: docRef.path,
