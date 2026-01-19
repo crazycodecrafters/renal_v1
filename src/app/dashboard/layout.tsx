@@ -50,13 +50,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isLoading = isAuthLoading || isProfileLoading;
 
-  if (isLoading || !userProfile) {
+  if (isLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center">
+      <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
   }
+  
+  if (!userProfile) {
+    // This can happen in a race condition on signup, or if the user doc is deleted.
+    // Redirecting to home is a safe fallback.
+    router.replace('/');
+    return (
+       <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
 
   return (
     <SidebarProvider defaultOpen={!isMobile}>
