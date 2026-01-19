@@ -18,13 +18,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Send } from "lucide-react";
 import Link from "next/link";
-import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
+import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth, useCollection } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createTreatmentSession, saveAiInference, createAlert } from "@/firebase/firestore/writes";
-import type { User, Vitals, TreatmentSession } from "@/lib/types";
-import { doc } from "firebase/firestore";
+import type { User, Vitals, TreatmentSession, Medication } from "@/lib/types";
+import { doc, collection, query, where, orderBy, limit } from "firebase/firestore";
 import { aiPoweredRiskAssessment, AIPoweredRiskAssessmentInput } from "@/ai/flows/ai-powered-risk-assessment";
 import { v4 as uuidv4 } from 'uuid';
 
@@ -79,6 +79,24 @@ export default function NewSessionPage() {
         return doc(firestore, 'users', user.uid);
     }, [firestore, user]);
     const { data: userProfile } = useDoc<User>(userDocRef);
+    
+    const medicationsQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'medications'), where('patientId', '==', user.uid));
+    }, [firestore, user]);
+
+    const previousSessionsQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(
+            collection(firestore, 'treatment_sessions'),
+            where('patientId', '==', user.uid),
+            orderBy('date', 'desc'),
+            limit(5)
+        );
+    }, [firestore, user]);
+
+    const { data: medications } = useCollection<Medication>(medicationsQuery);
+    const { data: previousSessions } = useCollection<TreatmentSession>(previousSessionsQuery);
 
     const form = useForm<SessionFormValues>({
         resolver: zodResolver(sessionFormSchema),
@@ -139,12 +157,31 @@ export default function NewSessionPage() {
                 sessionId: newSession.sessionId,
                 patientAge: calculateAge(userProfile.profile.dateOfBirth),
                 patientGender: userProfile.profile.gender,
+                
+                // Current Session
                 preWeightKg: newSession.pre.weightKg,
                 postWeightKg: newSession.post.weightKg,
                 durationMinutes: newSession.durationMinutes,
                 ultrafiltrationRate: newSession.ultrafiltrationRate,
-                medications: newSession.medications || [],
-                labs: [{ type: 'Potassium', value: 5.2 }, { type: 'Hemoglobin', value: 10.1 }], // Mock labs
+                fluidRemoved: newSession.fluidRemoved,
+                accessSiteNotes: newSession.accessSite?.notes,
+                sessionComplications: newSession.complications?.join(', '),
+            
+                // Historical and Profile Data
+                comorbidities: userProfile.profile.comorbidities?.map(c => c.condition),
+                medications: medications?.map(m => ({ name: m.name, dose: m.dose })) || [],
+                previousSessions: previousSessions?.map(s => ({
+                    date: new Date(s.date).toLocaleDateString(),
+                    fluidRemoved: s.fluidRemoved,
+                    postWeightKg: s.post.weightKg,
+                    complications: s.complications || [],
+                })) || [],
+                labs: [ // Using more realistic mock labs until a lab feature is built
+                    { type: 'Potassium', value: 5.2, unit: 'mEq/L' },
+                    { type: 'Hemoglobin', value: 10.1, unit: 'g/dL' },
+                    { type: 'Phosphorus', value: 4.8, unit: 'mg/dL' },
+                    { type: 'Albumin', value: 3.9, unit: 'g/dL' },
+                ],
             };
 
             const result = await aiPoweredRiskAssessment(aiInput);
