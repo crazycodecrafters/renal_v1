@@ -1,18 +1,83 @@
 {
   "entities": {
+    "Address": {
+      "title": "Address",
+      "description": "A physical address.",
+      "type": "object",
+      "properties": {
+        "street1": { "type": "string" },
+        "street2": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zipCode": { "type": "string" },
+        "country": { "type": "string" }
+      },
+      "required": ["street1", "city", "state", "zipCode", "country"]
+    },
     "UserProfile": {
       "title": "User Profile",
       "description": "A user's profile information.",
       "type": "object",
       "properties": {
         "firstName": { "type": "string" },
+        "middleName": { "type": "string" },
         "lastName": { "type": "string" },
-        "dateOfBirth": { "type": "string", "format": "date-time" },
-        "gender": { "type": "string", "enum": ["M", "F", "Other"] },
-        "profileImageUrl": { "type": "string", "format": "uri" },
-        "comorbidities": { "type": "array", "items": { "type": "string" } }
+        "dateOfBirth": { "type": "string", "format": "date" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other", "Prefer not to say"] },
+        "preferredPronouns": { "type": "string" },
+        "preferredName": { "type": "string" },
+        "maritalStatus": { "type": "string", "enum": ["Single", "Married", "Divorced", "Widowed"] },
+        "ssnLastFour": { "type": "string" },
+        "uniquePatientId": { "type": "string" },
+        "primaryEmail": { "type": "string", "format": "email" },
+        "secondaryEmail": { "type": "string", "format": "email" },
+        "primaryPhone": { "type": "string" },
+        "secondaryPhone": { "type": "string" },
+        "address": { "$ref": "#/entities/Address" },
+        "preferredContactMethod": { "type": "string", "enum": ["SMS", "Email", "Phone Call"] },
+        "languagePreference": { "type": "string" },
+        "bloodType": { "type": "string" },
+        "allergies": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "allergen": { "type": "string" },
+              "reaction": { "type": "string" },
+              "severity": { "type": "string", "enum": ["Mild", "Moderate", "Severe"] }
+            },
+             "required": ["allergen", "reaction", "severity"]
+          } 
+        },
+        "comorbidities": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "condition": { "type": "string" },
+              "diagnosedYear": { "type": "string" }
+            },
+            "required": ["condition"]
+          } 
+        },
+        "surgeries": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "procedure": { "type": "string" },
+              "date": { "type": "string", "format": "date" }
+            },
+            "required": ["procedure", "date"]
+          } 
+        },
+        "dialysisStartDate": { "type": "string", "format": "date" },
+        "dialysisType": { "type": "string", "enum": ["Hemodialysis", "Peritoneal"] },
+        "accessType": { "type": "string", "enum": ["AVF", "AVG", "Catheter"] },
+        "currentDryWeight": { "type": "number" },
+        "profileImageUrl": { "type": "string", "format": "uri" }
       },
-      "required": ["firstName", "lastName", "dateOfBirth", "gender"]
+      "required": ["firstName", "lastName", "dateOfBirth", "gender", "primaryEmail"]
     },
     "User": {
       "title": "User",
@@ -21,7 +86,6 @@
       "properties": {
         "uid": { "type": "string" },
         "email": { "type": "string", "format": "email" },
-        "phone": { "type": "string" },
         "role": { "type": "string", "enum": ["patient", "nurse", "doctor", "admin"] },
         "profile": { "$ref": "#/entities/UserProfile" },
         "clinic": {
@@ -37,7 +101,8 @@
           "properties": {
             "imageAnalysis": { "type": "boolean" },
             "aiUse": { "type": "boolean" },
-            "dataSharing": { "type": "boolean" }
+            "dataSharing": { "type": "boolean" },
+            "telemedicine": { "type": "boolean" }
           }
         },
         "mfaEnabled": { "type": "boolean" },
@@ -204,7 +269,7 @@
           "alertId": {"type": "string"},
           "patientId": {"type": "string"},
           "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
-          "code": { "type": "string", "enum": ["WEIGHT_GAIN", "HYPERKALEMIA", "HYPOTENSION", "MISSED_MED", "BP_ABNORMAL", "AI_ESCALATION"] },
+          "code": { "type": "string", "enum": ["WEIGHT_GAIN", "HYPERKALEMIA", "HYPOTENSION", "MISSED_MED", "BP_ABNORMAL", "AI_ESCALATION", "IDH_RISK"] },
           "message": {"type": "string"},
           "status": {"type": "string", "enum": ["open", "acknowledged", "resolved"]},
           "acknowledgedBy": { "type": "string" },
@@ -220,14 +285,15 @@
       "properties": {
         "consentId": { "type": "string" },
         "patientId": { "type": "string" },
-        "type": { "type": "string", "enum": ["image_analysis", "ai_use", "data_sharing", "research"] },
+        "type": { "type": "string", "enum": ["image_analysis", "ai_use", "data_sharing", "research", "telemedicine", "treatment_consent", "hipaa_authorization"] },
         "granted": { "type": "boolean" },
         "grantedAt": { "type": "string", "format": "date-time" },
         "expiresAt": { "type": "string", "format": "date-time" },
         "grantedBy": { "type": "string" },
-        "notes": { "type": "string" }
+        "notes": { "type": "string" },
+        "version": { "type": "string" }
       },
-      "required": ["consentId", "patientId", "type", "granted", "grantedAt", "grantedBy"]
+      "required": ["consentId", "patientId", "type", "granted", "grantedAt", "grantedBy", "version"]
     },
     "AIInference": {
       "title": "AI Inference",

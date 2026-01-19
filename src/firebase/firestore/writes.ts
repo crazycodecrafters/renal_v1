@@ -3,7 +3,7 @@
 import { doc, addDoc, updateDoc, collection, Firestore, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog, UserProfile } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -71,13 +71,14 @@ export async function saveAiInference(firestore: Firestore, inferenceData: Omit<
 /**
  * Creates a new alert in Firestore.
  */
-export async function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id' | 'alertId' | 'createdAt'>) {
+export async function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id' | 'alertId' | 'createdAt' | 'createdBy'>) {
   const collectionRef = collection(firestore, 'alerts');
 
   const dataToSave = {
     ...alertData,
     alertId: uuidv4(),
     createdAt: new Date().toISOString(),
+    createdBy: 'system',
   };
 
   try {
@@ -139,30 +140,19 @@ export async function updateInferenceStatus(
 export function createUserProfile(
   firestore: Firestore,
   userAuth: { uid: string; email: string | null },
-  additionalData: { 
-    firstName: string; 
-    lastName: string; 
-    role: UserRole;
-    dateOfBirth: string;
-    gender: 'M' | 'F' | 'Other';
-    phone: string;
-    comorbidities: string[];
-  }
+  profileData: Omit<UserProfile, 'profileImageUrl' | 'primaryEmail'>,
+  role: UserRole
 ) {
   const userRef = doc(firestore, 'users', userAuth.uid);
 
   const newUser: Omit<User, 'id'> = {
     uid: userAuth.uid,
     email: userAuth.email || '',
-    role: additionalData.role,
+    role: role,
     profile: {
-      firstName: additionalData.firstName,
-      lastName: additionalData.lastName,
-      dateOfBirth: additionalData.dateOfBirth,
-      gender: additionalData.gender,
-      phone: additionalData.phone,
+      ...profileData,
+      primaryEmail: userAuth.email || '',
       profileImageUrl: `https://i.pravatar.cc/150?u=${userAuth.uid}`,
-      comorbidities: additionalData.comorbidities,
     },
     clinic: {
       clinicId: 'apollo-main',
@@ -172,6 +162,7 @@ export function createUserProfile(
       imageAnalysis: true,
       aiUse: true,
       dataSharing: false,
+      telemedicine: true,
     },
     status: 'active',
     createdAt: new Date().toISOString(),

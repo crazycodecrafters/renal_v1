@@ -1,13 +1,59 @@
 export type UserRole = 'patient' | 'nurse' | 'doctor' | 'admin';
 
+export interface Address {
+  street1: string;
+  street2?: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  country: string;
+}
+
 export interface UserProfile {
+  // Personal Info
   firstName: string;
+  middleName?: string;
   lastName: string;
   dateOfBirth: string; // ISO String
-  gender: 'M' | 'F' | 'Other';
-  phone?: string;
+  gender: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+  preferredPronouns?: string;
+  preferredName?: string;
+  maritalStatus?: 'Single' | 'Married' | 'Divorced' | 'Widowed';
+  ssnLastFour?: string;
+  uniquePatientId?: string; // System-generated
+
+  // Contact Info
+  primaryEmail: string;
+  secondaryEmail?: string;
+  primaryPhone?: string;
+  secondaryPhone?: string;
+  address?: Address;
+  preferredContactMethod?: 'SMS' | 'Email' | 'Phone Call';
+  languagePreference?: string;
+
+  // Medical History
+  bloodType?: string;
+  allergies?: {
+    allergen: string;
+    reaction: string;
+    severity: 'Mild' | 'Moderate' | 'Severe';
+  }[];
+  comorbidities?: {
+    condition: string;
+    diagnosedYear?: string;
+  }[];
+  surgeries?: {
+    procedure: string;
+    date: string;
+  }[];
+  
+  // Dialysis Info (for patients)
+  dialysisStartDate?: string;
+  dialysisType?: 'Hemodialysis' | 'Peritoneal';
+  accessType?: 'AVF' | 'AVG' | 'Catheter';
+  currentDryWeight?: number;
+
   profileImageUrl: string;
-  comorbidities?: string[];
 }
 
 export interface User {
@@ -21,6 +67,7 @@ export interface User {
     imageAnalysis: boolean;
     aiUse: boolean;
     dataSharing: boolean;
+    telemedicine: boolean;
   };
   mfaEnabled?: boolean;
   createdAt: string; // ISO String
