@@ -136,6 +136,12 @@ export default function NewSessionPage() {
         };
 
         try {
+            // Trim and clean optional text fields
+            const complicationsList = data.complications?.trim()
+                ? data.complications.split(',').map(s => s.trim()).filter(Boolean)
+                : [];
+            const accessNotes = data.accessSiteNotes?.trim();
+
             const newSession = await createTreatmentSession(firestore, user.uid, {
                 clinicId: userProfile.clinic.clinicId,
                 date: new Date().toISOString(),
@@ -143,8 +149,8 @@ export default function NewSessionPage() {
                 pre: preVitals,
                 post: postVitals,
                 fluidRemoved: data.fluidRemoved,
-                accessSite: data.accessSiteNotes ? { type: 'Catheter', notes: data.accessSiteNotes } : undefined,
-                complications: data.complications ? data.complications.split(',').map(s => s.trim()) : [],
+                accessSite: accessNotes ? { type: 'Catheter', notes: accessNotes } : undefined,
+                complications: complicationsList,
                 bloodFlowRate: 0, // Defaulted for patient entry
                 ultrafiltrationRate: 0, // Defaulted for patient entry
                 dialysateTemperature: 0, // Defaulted for patient entry
