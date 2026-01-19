@@ -6,20 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Clock, Droplets, Pill, Calendar, ChevronRight, Check } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { User, TreatmentSession, Medication, MedicationLog } from '@/lib/types';
+import { doc, collection, query, where, orderBy, limit, startOfDay, endOfDay } from 'firebase/firestore';
+import { User, TreatmentSession, Medication, MedicationLog, FluidIntake } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import Link from 'next/link';
 import { logMedication } from '@/firebase/firestore/writes';
 import { useToast } from '@/hooks/use-toast';
 import { CareTeamCard } from '@/components/dashboard/care-team-card';
 
-const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
+const StatCard = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
     <Card>
         <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-                <span>{title}</span>
+                <span className="font-medium">{title}</span>
                 {icon}
             </CardDescription>
             <CardTitle className="text-3xl">{value}</CardTitle>
@@ -34,15 +34,15 @@ const Stat = ({ icon, title, value, footer }: { icon: React.ReactNode, title: st
 
 const MedicationItem = ({ medication, isTaken, onTake }: { medication: Medication, isTaken: boolean, onTake: (medicationId: string, medicationName: string) => void }) => {
     return (
-        <div className={`flex items-start gap-3 p-3 rounded-lg border ${isTaken ? 'bg-green-50 border-green-200' : ''}`}>
-            {isTaken ? <Check className="h-5 w-5 text-green-600 mt-0.5" /> : <Clock className="h-5 w-5 text-muted-foreground mt-0.5" />}
+        <div className={`flex items-start gap-3 p-3 rounded-lg border ${isTaken ? 'bg-green-50/50 border-green-200' : 'bg-background'}`}>
+            {isTaken ? <Check className="h-5 w-5 text-green-600 mt-0.5" /> : <Pill className="h-5 w-5 text-muted-foreground mt-0.5" />}
             <div className="flex-1">
                 <p className="font-medium">{medication.name} {medication.dose}</p>
-                <p className="text-xs text-muted-foreground">Scheduled: 8:00 AM {isTaken ? `• Taken at 8:05 AM` : ''}</p>
+                <p className="text-xs text-muted-foreground">Scheduled: {medication.frequency}</p>
             </div>
             {!isTaken && (
-                <Button size="sm" onClick={() => onTake(medication.id, medication.name)}>
-                    <Check className="mr-2 h-4 w-4" /> Take
+                <Button size="sm" variant="outline" onClick={() => onTake(medication.id, medication.name)}>
+                    <Check className="mr-2 h-4 w-4" /> Log as Taken
                 </Button>
             )}
         </div>
@@ -100,6 +100,18 @@ export default function PatientDashboard() {
       );
   }, [firestore, user]);
 
+  const fluidIntakeQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    const todayStart = startOfDay(new Date());
+    const todayEnd = endOfDay(new Date());
+    return query(
+        collection(firestore, 'fluid_intake'),
+        where('patientId', '==', user.uid),
+        where('date', '>=', todayStart.toISOString()),
+        where('date', '<=', todayEnd.toISOString())
+    );
+  }, [firestore, user]);
+
   const doctorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'users'), where('role', '==', 'doctor'), limit(1));
@@ -113,10 +125,15 @@ export default function PatientDashboard() {
   const { data: sessions, isLoading: isSessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
   const { data: medications, isLoading: isMedsLoading } = useCollection<Medication>(medicationsQuery);
   const { data: medLogs, isLoading: isLogsLoading } = useCollection<MedicationLog>(medicationLogsQuery);
+  const { data: fluidIntake, isLoading: isFluidsLoading } = useCollection<FluidIntake>(fluidIntakeQuery);
   const { data: doctors, isLoading: isDoctorsLoading } = useCollection<User>(doctorsQuery);
   const { data: nurses, isLoading: isNursesLoading } = useCollection<User>(nursesQuery);
 
-  const isLoading = isUserLoading || isSessionsLoading || isMedsLoading || isLogsLoading || isDoctorsLoading || isNursesLoading;
+  const isLoading = isUserLoading || isSessionsLoading || isMedsLoading || isLogsLoading || isFluidsLoading || isDoctorsLoading || isNursesLoading;
+  
+  const dailyFluidLimit = 1500;
+  const totalFluidIntake = fluidIntake?.reduce((acc, entry) => acc + entry.totalMl, 0) || 0;
+  const fluidIntakeProgress = (totalFluidIntake / dailyFluidLimit) * 100;
 
   const handleTakeMedication = async (medicationId: string, medicationName: string) => {
     if (!firestore || !user) return;
@@ -200,7 +217,7 @@ export default function PatientDashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Stat 
+        <StatCard 
             title="Next Treatment"
             icon={<Clock className="text-muted-foreground" />}
             value={
@@ -210,19 +227,29 @@ export default function PatientDashboard() {
             }
             footer={<>at {userProfile.clinic.clinicName}</>}
         />
-         <Stat 
+         <StatCard
             title="Fluid Intake Today"
             icon={<Droplets className="text-muted-foreground" />}
-            value={<>850 <span className="text-lg text-muted-foreground">mL</span></>}
-            footer="of 1,500 mL limit"
+            value={<>{totalFluidIntake} <span className="text-lg text-muted-foreground">mL</span></>}
+            footer={
+                <div className="flex items-center gap-2">
+                    <Progress value={fluidIntakeProgress} className="h-2 flex-1" />
+                    <span className="text-muted-foreground">{fluidIntakeProgress.toFixed(0)}%</span>
+                </div>
+            }
         />
-         <Stat 
+         <StatCard 
             title="Medication Adherence"
             icon={<Pill className="text-muted-foreground" />}
             value={`${adherenceProgress.toFixed(0)}%`}
-            footer={<span><span className="text-green-600">↑ 5%</span> vs last week</span>}
+            footer={
+                <div className="flex items-center gap-2">
+                    <Progress value={adherenceProgress} className="h-2 flex-1" />
+                    <span>{completedMeds}/{totalMeds} taken</span>
+                </div>
+            }
         />
-         <Stat 
+         <StatCard 
             title="Upcoming Appointment"
             icon={<Calendar className="text-muted-foreground" />}
             value={format(new Date().setDate(new Date().getDate() + 3), 'MMM dd')}
@@ -235,7 +262,7 @@ export default function PatientDashboard() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Recent Treatment Sessions</CardTitle>
             <Button asChild variant="link" className="text-primary">
-                <Link href="#">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
+                <Link href="/dashboard/patient/sessions">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -253,7 +280,7 @@ export default function PatientDashboard() {
                     </div>
                   </div>
                    <div className="flex items-center gap-4">
-                    <Badge variant={session.status === 'completed' ? 'default' : 'secondary'} className={`capitalize ${session.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{session.status.replace('_', ' ')}</Badge>
+                    <Badge variant={session.status === 'completed' || session.status === 'approved' ? 'default' : 'secondary'} className={`capitalize ${session.status === 'completed' || session.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{session.status.replace('_', ' ')}</Badge>
                     <ChevronRight className="w-5 h-5 text-muted-foreground" />
                    </div>
               </div>  
@@ -267,18 +294,12 @@ export default function PatientDashboard() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Today's Medications</CardTitle>
               <Button asChild variant="link" className="text-primary">
-                  <Link href="#">Manage <ChevronRight className="w-4 h-4 ml-1" /></Link>
+                  <Link href="/dashboard/patient/medications">Manage <ChevronRight className="w-4 h-4 ml-1" /></Link>
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div>
-                <div className="flex justify-between items-baseline">
-                  <p className="text-sm font-medium">{completedMeds} of {totalMeds} completed</p>
-                </div>
-                <Progress value={adherenceProgress} className="h-2 mt-1" />
-              </div>
-
-              <div className="space-y-3">
+               {medications?.length > 0 ? (
+                 <div className="space-y-3">
                   {medications?.map(med => (
                       <MedicationItem 
                           key={med.id} 
@@ -287,10 +308,10 @@ export default function PatientDashboard() {
                           onTake={handleTakeMedication}
                       />
                   ))}
-                  {medications?.length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-4">No medications prescribed for today.</p>
-                  )}
-              </div>
+                 </div>
+               ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">No medications prescribed for today.</p>
+               )}
             </CardContent>
           </Card>
           <CareTeamCard doctors={doctors} nurses={nurses} />

@@ -176,12 +176,7 @@ export default function NewSessionPage() {
                     postWeightKg: s.post.weightKg,
                     complications: s.complications || [],
                 })) || [],
-                labs: [ // Using more realistic mock labs until a lab feature is built
-                    { type: 'Potassium', value: 5.2, unit: 'mEq/L' },
-                    { type: 'Hemoglobin', value: 10.1, unit: 'g/dL' },
-                    { type: 'Phosphorus', value: 4.8, unit: 'mg/dL' },
-                    { type: 'Albumin', value: 3.9, unit: 'g/dL' },
-                ],
+                labs: [], // Using empty labs until a lab feature is built
             };
 
             const result = await aiPoweredRiskAssessment(aiInput);

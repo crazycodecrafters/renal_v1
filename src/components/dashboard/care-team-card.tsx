@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import type { User } from "@/lib/types";
 import { Stethoscope, User as UserIcon } from "lucide-react";
 
-const TeamMember = ({ user, role }: { user: User, role: 'Doctor' | 'Nurse' }) => {
+const TeamMember = ({ user, role }: { user?: User, role: 'Doctor' | 'Nurse' }) => {
     if (!user) {
         return (
-            <div className="flex items-center gap-3">
-                {role === 'Doctor' ? <Stethoscope className="h-10 w-10 text-muted-foreground" /> : <UserIcon className="h-10 w-10 text-muted-foreground" />}
+            <div className="flex items-center gap-3 opacity-60">
+                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                    {role === 'Doctor' ? <Stethoscope className="h-5 w-5 text-muted-foreground" /> : <UserIcon className="h-5 w-5 text-muted-foreground" />}
+                </div>
                  <div>
                     <p className="font-semibold text-muted-foreground">No {role} Assigned</p>
                     <p className="text-xs text-muted-foreground">Contact clinic for assistance</p>
@@ -38,7 +40,7 @@ const TeamMember = ({ user, role }: { user: User, role: 'Doctor' | 'Nurse' }) =>
     )
 }
 
-export function CareTeamCard({ doctors, nurses }: { doctors: User[] | null, nurses: User[] | null }) {
+export function CareTeamCard({ doctors, nurses }: { doctors?: User[] | null, nurses?: User[] | null }) {
 
     const primaryDoctor = doctors?.[0];
     const primaryNurse = nurses?.[0];
@@ -50,8 +52,8 @@ export function CareTeamCard({ doctors, nurses }: { doctors: User[] | null, nurs
                 <CardDescription>Your primary points of contact for clinical questions and support.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <TeamMember user={primaryDoctor!} role="Doctor" />
-                <TeamMember user={primaryNurse!} role="Nurse" />
+                <TeamMember user={primaryDoctor} role="Doctor" />
+                <TeamMember user={primaryNurse} role="Nurse" />
             </CardContent>
         </Card>
     )
