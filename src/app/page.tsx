@@ -258,7 +258,7 @@ export default function Page() {
                 <Label>Date of Birth</Label>
                 <Popover>
                     <PopoverTrigger asChild><Button variant="outline" className={cn("w-full justify-start text-left font-normal",!dateOfBirth && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{dateOfBirth ? format(dateOfBirth, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger>
-                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dateOfBirth} onSelect={setDateOfBirth} captionLayout="dropdown-buttons" fromYear={1920} toYear={new Date().getFullYear()} initialFocus /></PopoverContent>
+                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dateOfBirth} onSelect={setDateOfBirth} captionLayout="dropdown-buttons" fromYear={1920} toYear={new Date().getFullYear()} disabled={{ after: new Date() }} defaultMonth={new Date(new Date().getFullYear() - 30, 0)} initialFocus /></PopoverContent>
                 </Popover>
             </div>
             <div className="space-y-2 col-span-full">
