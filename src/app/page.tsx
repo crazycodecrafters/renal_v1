@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -177,19 +176,32 @@ export default function Page() {
             return;
         }
         
-        const profileData: Omit<UserProfile, 'profileImageUrl' | 'primaryEmail'> = {
-            firstName,
-            lastName,
-            dateOfBirth: dateOfBirth?.toISOString() || '',
-            gender,
-            primaryPhone: phone,
-            address: { street1, city, state, zipCode, country: 'USA' },
-            comorbidities: comorbidities.split(',').map(c => ({ condition: c.trim() })).filter(c => c.condition),
-            allergies: allergies.split(',').map(a => ({ allergen: a.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
-            dialysisType,
-            currentDryWeight: Number(currentWeight) || undefined,
-            bloodType: bloodType,
-        };
+        let profileData: Omit<UserProfile, 'profileImageUrl' | 'primaryEmail'>;
+
+        if (role === 'patient') {
+            profileData = {
+                firstName,
+                lastName,
+                dateOfBirth: dateOfBirth!.toISOString(), // The check above ensures this is safe
+                gender,
+                primaryPhone: phone,
+                address: { street1, city, state, zipCode, country: 'USA' },
+                comorbidities: comorbidities.split(',').map(c => ({ condition: c.trim() })).filter(c => c.condition),
+                allergies: allergies.split(',').map(a => ({ allergen: a.trim(), reaction: 'Unknown', severity: 'Mild' })).filter(a => a.allergen),
+                dialysisType,
+                currentDryWeight: Number(currentWeight) || undefined,
+                bloodType: bloodType,
+            };
+        } else {
+            // For doctor, nurse, admin
+            profileData = {
+                firstName,
+                lastName,
+                // Provide default/dummy values for required fields not collected in the UI
+                dateOfBirth: new Date('1990-01-01').toISOString(),
+                gender: 'Prefer not to say',
+            };
+        }
 
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         userId = userCredential.user.uid;
