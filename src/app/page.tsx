@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, BriefcaseMedical, ShieldCheck, Stethoscope, Users } from 'lucide-react';
+import { ArrowLeft, BriefcaseMedical, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import { createUserProfile } from '@/firebase/firestore/writes';
 import type { User, UserRole, UserProfile } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -124,6 +124,7 @@ export default function Page() {
     setPassword('');
     setFirstName('');
     setLastName('');
+    setRole('patient');
     setDateOfBirth(undefined);
     setGender('Male');
     setDialysisType(undefined);
@@ -233,17 +234,11 @@ export default function Page() {
   const handleSignup = async () => {
     setError(null);
 
-    // Step 0 -> 1: Role Selection
     if (signupStep === 0) {
-        if (!role) {
-            setError("Please select a role to continue.");
-            return;
-        }
         setSignupStep(1);
         return;
     }
 
-    // Step 1: Account Info (All roles)
     if (signupStep === 1) {
         if (!email.trim() || !password || !firstName.trim() || !lastName.trim()) {
             setError("Please fill all required fields for your account.");
@@ -254,28 +249,25 @@ export default function Page() {
                 setError("Please provide a valid date of birth.");
                 return;
             }
-            setSignupStep(2); // Move patient to next step
+            setSignupStep(2);
         } else {
-            // For other roles, this is the final step
             await createUser();
         }
         return;
     }
 
     if (role === 'patient') {
-        // Step 2: Medical Basics -> Step 3
         if (signupStep === 2) {
             setSignupStep(3);
             return;
         }
 
-        // Step 3: Contact Info & Final Submission
         if (signupStep === 3) {
             if (!phone || !street1 || !city || !state || !zipCode) {
                  setError('Please complete all contact information fields.');
                  return;
             }
-            await createUser(); // Final step for patient
+            await createUser();
             return;
         }
     }
@@ -348,8 +340,6 @@ export default function Page() {
     if (isLoading) return 'Processing...';
     if (!isSignUp) return 'Sign In';
 
-    // Signup Flow
-    if (signupStep === 0) return 'Next';
     if (role === 'patient' && signupStep < totalPatientSteps) return 'Next';
     
     return 'Create Account';
