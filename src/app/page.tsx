@@ -12,16 +12,12 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, Calendar as CalendarIcon, ArrowLeft, ArrowRight, Users, Stethoscope, BriefcaseMedical, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BriefcaseMedical, ShieldCheck, Stethoscope, Users } from 'lucide-react';
 import { createUserProfile } from '@/firebase/firestore/writes';
 import type { User, UserRole, UserProfile } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { Textarea } from '@/components/ui/textarea';
-import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 
@@ -94,46 +90,65 @@ export default function Page() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [signupStep, setSignupStep] = useState(0);
 
-  // Step 0
-  const [role, setRole] = useState<UserRole>('patient');
-
-  // Step 1: Account
+  // Common state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [role, setRole] = useState<UserRole>('patient');
+  
+  // Patient-specific state
   const [dateOfBirth, setDateOfBirth] = useState<Date>();
-  const [dobYear, setDobYear] = useState<number>();
-  const [dobMonth, setDobMonth] = useState<number>();
-  const [dobDay, setDobDay] = useState<number>();
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other' | 'Prefer not to say'>('Male');
-
-  // Step 2: Medical
   const [dialysisType, setDialysisType] = useState<'Hemodialysis' | 'Peritoneal' | undefined>();
   const [currentWeight, setCurrentWeight] = useState('');
   const [allergies, setAllergies] = useState('');
   const [comorbidities, setComorbidities] = useState('');
   const [bloodType, setBloodType] = useState('');
-  
-  // Step 3: Contact
   const [phone, setPhone] = useState('');
   const [street1, setStreet1] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [zipCode, setZipCode] = useState('');
+  const [dobYear, setDobYear] = useState<number | undefined>();
+  const [dobMonth, setDobMonth] = useState<number | undefined>();
+  const [dobDay, setDobDay] = useState<number | undefined>();
+
 
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState<User | null>(null);
+  
+  const resetFormStates = () => {
+    setEmail('');
+    setPassword('');
+    setFirstName('');
+    setLastName('');
+    setDateOfBirth(undefined);
+    setGender('Male');
+    setDialysisType(undefined);
+    setCurrentWeight('');
+    setAllergies('');
+    setComorbidities('');
+    setBloodType('');
+    setPhone('');
+    setStreet1('');
+    setCity('');
+    setState('');
+    setZipCode('');
+    setDobYear(undefined);
+    setDobMonth(undefined);
+    setDobDay(undefined);
+    setError(null);
+  };
+
 
   useEffect(() => {
     if (dobYear && dobMonth && dobDay) {
-      // Basic validation to avoid invalid dates like Feb 30
       const daysInMonth = new Date(dobYear, dobMonth, 0).getDate();
       if (dobDay > daysInMonth) {
           setDateOfBirth(undefined);
       } else {
-          // month is 0-indexed in Date constructor
           setDateOfBirth(new Date(dobYear, dobMonth - 1, dobDay));
       }
     } else {
@@ -149,6 +164,20 @@ export default function Page() {
       setError("Please select a role to continue.");
       return;
     }
+    // Add validation for current step before proceeding
+    if (role === 'patient' && signupStep === 1) {
+        if (!email.trim() || !password || !firstName.trim() || !lastName.trim() || !dateOfBirth) {
+            setError("Please fill all required fields for Step 1.");
+            return;
+        }
+    }
+     if (role !== 'patient' && signupStep === 0) {
+        if (!email.trim() || !password || !firstName.trim() || !lastName.trim()) {
+            setError("Please fill all required fields.");
+            return;
+        }
+    }
+
     setSignupStep(prev => prev + 1);
   }
 
@@ -166,12 +195,13 @@ export default function Page() {
     
     setIsLoading(true);
     setError(null);
+    const trimmedEmail = email.trim();
 
     try {
       let userId: string;
       if (isSignUp) {
-        if (!dateOfBirth && role === 'patient') {
-            setError('Please provide your date of birth.');
+        if (role === 'patient' && (!dateOfBirth || !phone || !street1 || !city || !state || !zipCode) ) {
+            setError('Please complete all fields in the signup form.');
             setIsLoading(false);
             return;
         }
@@ -182,7 +212,7 @@ export default function Page() {
             profileData = {
                 firstName,
                 lastName,
-                dateOfBirth: dateOfBirth!.toISOString(), // The check above ensures this is safe
+                dateOfBirth: dateOfBirth!.toISOString(),
                 gender,
                 primaryPhone: phone,
                 address: { street1, city, state, zipCode, country: 'USA' },
@@ -193,17 +223,15 @@ export default function Page() {
                 bloodType: bloodType,
             };
         } else {
-            // For doctor, nurse, admin
             profileData = {
                 firstName,
                 lastName,
-                // Provide default/dummy values for required fields not collected in the UI
                 dateOfBirth: new Date('1990-01-01').toISOString(),
                 gender: 'Prefer not to say',
             };
         }
 
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const userCredential = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         userId = userCredential.user.uid;
         await createUserProfile(firestore, userCredential.user, profileData, role);
         
@@ -214,7 +242,7 @@ export default function Page() {
 
       } else {
         // Login logic
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const userCredential = await signInWithEmailAndPassword(auth, trimmedEmail, password);
         userId = userCredential.user.uid;
         toast({
           title: 'Login Successful',
@@ -222,7 +250,6 @@ export default function Page() {
         });
       }
 
-      // Fetch user profile after login or sign up
       const userRef = doc(firestore, 'users', userId);
       const userSnap = await getDoc(userRef);
 
@@ -269,9 +296,7 @@ export default function Page() {
   const handleLogout = () => {
     if (auth) auth.signOut();
     setLoggedInUser(null);
-    setEmail('');
-    setPassword('');
-    setError(null);
+    resetFormStates();
   };
   
   const renderPatientSignup = () => (
@@ -292,7 +317,7 @@ export default function Page() {
                         <SelectContent>
                             {Array.from({ length: 12 }, (_, i) => (
                                 <SelectItem key={i + 1} value={(i + 1).toString()}>
-                                    {format(new Date(0, i), 'MMMM')}
+                                    {new Date(0, i).toLocaleString('default', { month: 'long' })}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -347,11 +372,11 @@ export default function Page() {
 
       {signupStep === 3 && (
          <FormSection title="Step 3: Contact Info" description="How can we reach you?" delay={100}>
-            <div className="space-y-2"><Label>Phone Number</Label><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-            <div className="space-y-2"><Label>Street Address</Label><Input value={street1} onChange={(e) => setStreet1(e.target.value)} /></div>
-            <div className="space-y-2"><Label>City</Label><Input value={city} onChange={(e) => setCity(e.target.value)} /></div>
-            <div className="space-y-2"><Label>State</Label><Input value={state} onChange={(e) => setState(e.target.value)} /></div>
-            <div className="space-y-2"><Label>ZIP Code</Label><Input value={zipCode} onChange={(e) => setZipCode(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Phone Number</Label><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>Street Address</Label><Input value={street1} onChange={(e) => setStreet1(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>City</Label><Input value={city} onChange={(e) => setCity(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>State</Label><Input value={state} onChange={(e) => setState(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>ZIP Code</Label><Input value={zipCode} onChange={(e) => setZipCode(e.target.value)} required /></div>
         </FormSection>
       )}
     </>
@@ -408,7 +433,7 @@ export default function Page() {
                   {signupStep === 0 && (
                       <div className="animate-in fade-in-0 slide-in-from-bottom-4 space-y-4">
                           <Label className="text-center block">First, tell us who you are.</Label>
-                          <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => setRole(v)} className="grid grid-cols-2 gap-4 pt-1">
+                          <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => { setRole(v); resetFormStates(); }} className="grid grid-cols-2 gap-4 pt-1">
                             <div>
                                 <RadioGroupItem value="patient" id="role-patient" className="sr-only peer" />
                                 <Label htmlFor="role-patient" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
@@ -457,7 +482,7 @@ export default function Page() {
                        }
                      </Button>
                    </div>
-                    <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setSignupStep(0); setError(null); }}>
+                    <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setSignupStep(0); setError(null); resetFormStates(); }}>
                     {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
                     </Button>
                 </CardFooter>
