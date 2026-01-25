@@ -158,54 +158,16 @@ export default function Page() {
 
   const totalPatientSteps = 3;
 
-  const handleNextStep = () => {
-    setError(null);
-    if (signupStep === 0 && !role) {
-      setError("Please select a role to continue.");
-      return;
-    }
-    // Add validation for current step before proceeding
-    if (role === 'patient' && signupStep === 1) {
-        if (!email.trim() || !password || !firstName.trim() || !lastName.trim() || !dateOfBirth) {
-            setError("Please fill all required fields for Step 1.");
-            return;
-        }
-    }
-     if (role !== 'patient' && signupStep === 0) {
-        if (!email.trim() || !password || !firstName.trim() || !lastName.trim()) {
-            setError("Please fill all required fields.");
-            return;
-        }
-    }
-
-    setSignupStep(prev => prev + 1);
-  }
-
-  const handleAuthAction = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const createUser = async () => {
     if (!auth || !firestore) {
-      setError('Firebase is not initialized. Please try again later.');
-      return;
+        setError('Firebase is not initialized.');
+        return;
     }
 
-    if (isSignUp && signupStep < totalPatientSteps && role === 'patient') {
-      handleNextStep();
-      return;
-    }
-    
     setIsLoading(true);
-    setError(null);
     const trimmedEmail = email.trim();
 
     try {
-      let userId: string;
-      if (isSignUp) {
-        if (role === 'patient' && (!dateOfBirth || !phone || !street1 || !city || !state || !zipCode) ) {
-            setError('Please complete all fields in the signup form.');
-            setIsLoading(false);
-            return;
-        }
-        
         let profileData: Omit<UserProfile, 'profileImageUrl' | 'primaryEmail'>;
 
         if (role === 'patient') {
@@ -226,77 +188,171 @@ export default function Page() {
             profileData = {
                 firstName,
                 lastName,
+                // These are defaults for non-patient roles.
                 dateOfBirth: new Date('1990-01-01').toISOString(),
                 gender: 'Prefer not to say',
             };
         }
 
         const userCredential = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-        userId = userCredential.user.uid;
+        const userId = userCredential.user.uid;
         await createUserProfile(firestore, userCredential.user, profileData, role);
-        
+
         toast({
           title: 'Sign Up Successful',
           description: "Your account has been created. Please select a dashboard.",
         });
 
-      } else {
-        // Login logic
-        const userCredential = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        userId = userCredential.user.uid;
-        toast({
-          title: 'Login Successful',
-          description: "Please select your dashboard.",
-        });
-      }
+        const userRef = doc(firestore, 'users', userId);
+        const userSnap = await getDoc(userRef);
 
-      const userRef = doc(firestore, 'users', userId);
-      const userSnap = await getDoc(userRef);
-
-      if (userSnap.exists()) {
-        setLoggedInUser({ id: userSnap.id, ...userSnap.data() } as User);
-      } else {
-         setError('User profile not found. Please contact support.');
-         if (auth) await auth.signOut();
-      }
+        if (userSnap.exists()) {
+            setLoggedInUser({ id: userSnap.id, ...userSnap.data() } as User);
+        } else {
+            setError('User profile not found after creation. Please contact support.');
+            if (auth) await auth.signOut();
+        }
 
     } catch (err: any) {
-      console.error('Firebase Authentication Error:', err);
-      let errorMessage = 'An unknown error occurred.';
-      if (err.code) {
-        switch (err.code) {
-          case 'auth/user-not-found':
-          case 'auth/wrong-password':
-          case 'auth/invalid-credential':
-            errorMessage = 'Invalid email or password. Please try again.';
-            break;
-          case 'auth/email-already-in-use':
-            errorMessage = 'An account with this email address already exists.';
-            break;
-          case 'auth/weak-password':
-            errorMessage = 'The password is too weak. Please use at least 6 characters.';
-            break;
-          case 'auth/invalid-email':
-            errorMessage = 'Please enter a valid email address.';
-            break;
-          case 'auth/too-many-requests':
-             errorMessage = 'Too many failed attempts. Please try again later.';
-             break;
-          default:
-            errorMessage = `Failed to ${isSignUp ? 'sign up' : 'sign in'}. Please check your details.`;
-            break;
+        let errorMessage = 'An unknown error occurred.';
+        if (err.code) {
+            switch (err.code) {
+                case 'auth/email-already-in-use': errorMessage = 'An account with this email address already exists.'; break;
+                case 'auth/weak-password': errorMessage = 'The password is too weak. Please use at least 6 characters.'; break;
+                case 'auth/invalid-email': errorMessage = 'Please enter a valid email address.'; break;
+                default: errorMessage = `Failed to sign up. Please check your details.`; break;
+            }
         }
-      }
-      setError(errorMessage);
+        setError(errorMessage);
     } finally {
-      setIsLoading(false);
+        setIsLoading(false);
     }
+  };
+
+
+  const handleSignup = async () => {
+    setError(null);
+
+    // Step 0 -> 1: Role Selection
+    if (signupStep === 0) {
+        if (!role) {
+            setError("Please select a role to continue.");
+            return;
+        }
+        setSignupStep(1);
+        return;
+    }
+
+    // Step 1: Account Info (All roles)
+    if (signupStep === 1) {
+        if (!email.trim() || !password || !firstName.trim() || !lastName.trim()) {
+            setError("Please fill all required fields for your account.");
+            return;
+        }
+        if (role === 'patient') {
+            if (!dateOfBirth) {
+                setError("Please provide a valid date of birth.");
+                return;
+            }
+            setSignupStep(2); // Move patient to next step
+        } else {
+            // For other roles, this is the final step
+            await createUser();
+        }
+        return;
+    }
+
+    if (role === 'patient') {
+        // Step 2: Medical Basics -> Step 3
+        if (signupStep === 2) {
+            setSignupStep(3);
+            return;
+        }
+
+        // Step 3: Contact Info & Final Submission
+        if (signupStep === 3) {
+            if (!phone || !street1 || !city || !state || !zipCode) {
+                 setError('Please complete all contact information fields.');
+                 return;
+            }
+            await createUser(); // Final step for patient
+            return;
+        }
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!auth || !firestore) {
+      setError('Firebase is not initialized.');
+      return;
+    }
+    
+    setIsLoading(true);
+    setError(null);
+    const trimmedEmail = email.trim();
+
+    try {
+        const userCredential = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+        const userRef = doc(firestore, 'users', userCredential.user.uid);
+        const userSnap = await getDoc(userRef);
+
+        if (userSnap.exists()) {
+            setLoggedInUser({ id: userSnap.id, ...userSnap.data() } as User);
+            toast({ title: 'Login Successful', description: "Please select your dashboard." });
+        } else {
+            setError('User profile not found. Please contact support.');
+            if (auth) await auth.signOut();
+        }
+    } catch (err: any) {
+        let errorMessage = 'An unknown error occurred.';
+        if (err.code) {
+            switch (err.code) {
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    errorMessage = 'Invalid email or password. Please try again.';
+                    break;
+                case 'auth/invalid-email':
+                    errorMessage = 'Please enter a valid email address.';
+                    break;
+                case 'auth/too-many-requests':
+                    errorMessage = 'Too many failed attempts. Please try again later.';
+                    break;
+                default:
+                    errorMessage = `Failed to sign in. Please check your details.`;
+                    break;
+            }
+        }
+        setError(errorMessage);
+    } finally {
+        setIsLoading(false);
+    }
+  }
+
+  const handlePrimaryAction = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (isSignUp) {
+          handleSignup();
+      } else {
+          handleLogin();
+      }
   };
   
   const handleLogout = () => {
     if (auth) auth.signOut();
     setLoggedInUser(null);
     resetFormStates();
+  };
+  
+  const getPrimaryButtonText = () => {
+    if (isLoading) return 'Processing...';
+    if (!isSignUp) return 'Sign In';
+
+    // Signup Flow
+    if (signupStep === 0) return 'Next';
+    if (role === 'patient' && signupStep < totalPatientSteps) return 'Next';
+    
+    return 'Create Account';
   };
   
   const renderPatientSignup = () => (
@@ -335,7 +391,7 @@ export default function Page() {
                     <Select onValueChange={(v) => setDobYear(Number(v))} value={dobYear?.toString()}>
                         <SelectTrigger><SelectValue placeholder="Year" /></SelectTrigger>
                         <SelectContent>
-                            {Array.from({ length: 101 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                            {Array.from({ length: 101 }, (_, i) => new Date().getFullYear() - 18 - i).map(year => (
                                 <SelectItem key={year} value={year.toString()}>
                                     {year}
                                 </SelectItem>
@@ -408,7 +464,7 @@ export default function Page() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-            <form onSubmit={handleAuthAction} className="space-y-6">
+            <form onSubmit={handlePrimaryAction} className="space-y-6">
                 {error && (
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
@@ -433,7 +489,7 @@ export default function Page() {
                   {signupStep === 0 && (
                       <div className="animate-in fade-in-0 slide-in-from-bottom-4 space-y-4">
                           <Label className="text-center block">First, tell us who you are.</Label>
-                          <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => { setRole(v); resetFormStates(); }} className="grid grid-cols-2 gap-4 pt-1">
+                          <RadioGroup defaultValue="patient" value={role} onValueChange={(v: UserRole) => { setRole(v); }} className="grid grid-cols-2 gap-4 pt-1">
                             <div>
                                 <RadioGroupItem value="patient" id="role-patient" className="sr-only peer" />
                                 <Label htmlFor="role-patient" className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
@@ -476,13 +532,10 @@ export default function Page() {
                    <div className="w-full flex items-center gap-2">
                      {(isSignUp && signupStep > 0) && <Button type="button" variant="outline" size="lg" onClick={() => setSignupStep(prev => prev - 1)}><ArrowLeft/>Back</Button>}
                      <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-                       {isLoading ? 'Processing...' : 
-                        isSignUp ? (signupStep === 0 || (role ==='patient' && signupStep < totalPatientSteps) ? 'Next' : 'Create Account') :
-                        'Sign In'
-                       }
+                       {getPrimaryButtonText()}
                      </Button>
                    </div>
-                    <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setSignupStep(0); setError(null); resetFormStates(); }}>
+                    <Button type="button" variant="link" size="sm" onClick={() => { setIsSignUp(!isSignUp); setSignupStep(0); resetFormStates(); }}>
                     {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
                     </Button>
                 </CardFooter>
