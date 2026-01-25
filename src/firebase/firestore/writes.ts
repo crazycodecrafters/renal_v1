@@ -4,9 +4,10 @@
 import { doc, addDoc, updateDoc, collection, Firestore, setDoc, getDocs, query, where } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog, UserProfile } from '@/lib/types';
+import type { AIInference, Alert, User, UserRole, TreatmentSession, FluidIntake, SymptomLog, ComplianceLog, UserProfile, FoodLog } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 import { startOfDay, endOfDay } from 'date-fns';
+import { nutritionalAnalysis } from '@/ai/flows/nutritional-analysis';
 
 /**
  * Creates an audit log entry. This is a critical function for compliance.
@@ -309,6 +310,40 @@ export async function logFluidIntake(firestore: Firestore, patientId: string, qu
             }
         }
 
+    } catch (serverError) {
+        const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'create',
+            requestResourceData: dataToSave,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+}
+
+/**
+ * Logs a patient's meal and analyzes it for nutrients using AI.
+ */
+export async function logFoodDiaryEntry(firestore: Firestore, patientId: string, mealType: FoodLog['mealType'], description: string) {
+    const logId = uuidv4();
+    const docRef = doc(firestore, 'food_logs', logId);
+
+    // Call AI to get nutritional info
+    const nutrients = await nutritionalAnalysis({ description });
+
+    const dataToSave: Omit<FoodLog, 'id'> = {
+        logId,
+        patientId,
+        date: new Date().toISOString(),
+        mealType,
+        description,
+        nutrients,
+        createdAt: new Date().toISOString(),
+    };
+
+    try {
+        await setDoc(docRef, dataToSave as any);
+        await createAuditLog(firestore, patientId, 'log_food_diary', { id: logId, type: 'food_log' }, { mealType, description });
     } catch (serverError) {
         const permissionError = new FirestorePermissionError({
             path: docRef.path,

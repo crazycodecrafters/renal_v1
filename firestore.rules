@@ -46,7 +46,7 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwnUser(userId));
-      allow create: if request.auth != null && (isOwnUser(userId) || isAdmin());
+      allow create: if isSignedIn() && (isOwnUser(userId) || isAdmin());
       allow update: if isSignedIn() && (isAdmin() || isOwnUser(userId));
       allow delete: if isAdmin();
     }
@@ -83,6 +83,13 @@ service cloud.firestore {
 
     // Medication Logs
     match /medication_logs/{logId} {
+        allow create: if isSignedIn() && isPatient();
+        allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(resource.data.patientId));
+        allow update, delete: if false;
+    }
+
+    // Food Logs
+    match /food_logs/{logId} {
         allow create: if isSignedIn() && isPatient();
         allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(resource.data.patientId));
         allow update, delete: if false;

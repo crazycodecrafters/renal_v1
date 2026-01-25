@@ -152,6 +152,21 @@ export interface FluidIntake {
   createdAt: string; // ISO String
 }
 
+export interface FoodLog {
+    id: string;
+    logId: string;
+    patientId: string;
+    date: string; // ISO String
+    mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
+    description: string;
+    nutrients?: {
+        sodiumMg: number;
+        potassiumMg: number;
+        phosphorusMg: number;
+    };
+    createdAt: string; // ISO String
+}
+
 export interface SymptomLog {
   id: string; // Add id to make it compatible with useCollection
   entryId: string;

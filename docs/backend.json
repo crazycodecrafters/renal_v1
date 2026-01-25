@@ -231,6 +231,28 @@
       },
       "required": ["entryId", "patientId", "date", "totalMl", "createdAt"]
     },
+    "FoodLog": {
+      "title": "Food Log",
+      "description": "A record of a patient's meal.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "mealType": { "type": "string", "enum": ["Breakfast", "Lunch", "Dinner", "Snack"] },
+        "description": { "type": "string" },
+        "nutrients": {
+          "type": "object",
+          "properties": {
+            "sodiumMg": { "type": "number" },
+            "potassiumMg": { "type": "number" },
+            "phosphorusMg": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "patientId", "date", "mealType", "description", "createdAt"]
+    },
     "SymptomLog": {
       "title": "Symptom Log",
       "type": "object",
@@ -423,6 +445,10 @@
     "/fluid_intake/{entryId}": {
       "schema": { "$ref": "#/entities/FluidIntake" },
       "description": "Fluid intake records."
+    },
+    "/food_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FoodLog" },
+      "description": "Logs for patient meals."
     },
     "/symptoms/{entryId}": {
       "schema": { "$ref": "#/entities/SymptomLog" },
