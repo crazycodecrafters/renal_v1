@@ -7,7 +7,7 @@ import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
 import { Users, ShieldCheck, Bot } from "lucide-react";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, where } from "firebase/firestore";
-import { User, Alert, AIInference } from "@/lib/types";
+import type { User, Alert, AIInference } from "@/lib/types";
 import { endOfMonth, format, startOfMonth, subMonths, startOfWeek, endOfWeek, eachDayOfInterval } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 

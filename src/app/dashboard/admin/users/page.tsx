@@ -28,7 +28,7 @@ import { MoreHorizontal } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
 import { collection } from "firebase/firestore";
-import { User } from "@/lib/types";
+import type { User } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { updateUserStatus } from "@/firebase/firestore/writes";

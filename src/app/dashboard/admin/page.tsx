@@ -3,7 +3,7 @@
 import { StatCard } from "@/components/dashboard/stat-card";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, orderBy, query } from "firebase/firestore";
-import { User, Alert, AIInference, ComplianceLog } from "@/lib/types";
+import type { User, Alert, AIInference, ComplianceLog } from "@/lib/types";
 import { BriefcaseMedical, Users, Bot, ShieldCheck, Activity } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminDashboard() {
   const firestore = useFirestore();
