@@ -5,11 +5,11 @@ import { Bot } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { aiPoweredRiskAssessment, AIPoweredRiskAssessmentInput, AIPoweredRiskAssessmentOutput } from '@/ai/flows/ai-powered-risk-assessment';
+import { aiPoweredRiskAssessment, AIPoweredRiskAssessmentInput } from '@/ai/flows/ai-powered-risk-assessment';
 import { saveAiInference, createAlert } from '@/firebase/firestore/writes';
-import { useAuth, useFirestore } from '@/firebase';
-import type { TreatmentSession, User } from '@/lib/types';
-import { v4 as uuidv4 } from 'uuid';
+import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import type { TreatmentSession, User, Medication } from '@/lib/types';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 interface RiskAssessmentCardProps {
   patient: User;
@@ -17,6 +17,7 @@ interface RiskAssessmentCardProps {
 }
 
 const calculateAge = (dob: string): number => {
+    if (!dob) return 0;
     const birthDate = new Date(dob);
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
@@ -32,6 +33,27 @@ export default function RiskAssessmentCard({ patient, session }: RiskAssessmentC
   const { toast } = useToast();
   const auth = useAuth();
   const firestore = useFirestore();
+
+  const medicationsQuery = useMemoFirebase(() => {
+    if (!firestore || !patient) return null;
+    return query(collection(firestore, 'medications'), where('patientId', '==', patient.uid));
+  }, [firestore, patient]);
+
+  const previousSessionsQuery = useMemoFirebase(() => {
+      if (!firestore || !patient || !session) return null;
+      // Get sessions before the current one
+      return query(
+          collection(firestore, 'treatment_sessions'),
+          where('patientId', '==', patient.uid),
+          where('date', '<', session.date),
+          orderBy('date', 'desc'),
+          limit(5)
+      );
+  }, [firestore, patient, session]);
+
+  const { data: medications } = useCollection<Medication>(medicationsQuery);
+  const { data: previousSessions } = useCollection<TreatmentSession>(previousSessionsQuery);
+
 
   const handleRunAssessment = async () => {
     if (!session || !patient || !auth?.currentUser || !firestore) {
@@ -50,49 +72,53 @@ export default function RiskAssessmentCard({ patient, session }: RiskAssessmentC
         sessionId: session.sessionId,
         patientAge: calculateAge(patient.profile.dateOfBirth),
         patientGender: patient.profile.gender,
+        
+        // Current Session
         preWeightKg: session.pre.weightKg,
         postWeightKg: session.post.weightKg,
         durationMinutes: session.durationMinutes,
         ultrafiltrationRate: session.ultrafiltrationRate,
-        medications: session.medications || [],
-        labs: [ // Mock labs for now
-            { type: 'Potassium', value: 5.2 },
-            { type: 'Hemoglobin', value: 10.1 },
-        ],
+        fluidRemoved: session.fluidRemoved,
+        accessSiteNotes: session.accessSite?.notes,
+        sessionComplications: session.complications?.join(', '),
+    
+        // Historical and Profile Data
+        comorbidities: patient.profile.comorbidities?.map(c => c.condition),
+        medications: medications?.map(m => ({ name: m.name, dose: m.dose })) || [],
+        previousSessions: previousSessions?.map(s => ({
+            date: new Date(s.date).toLocaleDateString(),
+            fluidRemoved: s.fluidRemoved,
+            postWeightKg: s.post.weightKg,
+            complications: s.complications || [],
+        })) || [],
+        labs: [], // Labs data can be integrated here in the future
       };
       
       const result = await aiPoweredRiskAssessment(aiInput);
 
-      const inferenceData = {
-        inferenceId: uuidv4(),
+      await saveAiInference(firestore, {
         patientId: patient.uid,
         sessionId: session.sessionId,
         model: 'gemini-2.5-flash',
-        modelVersion: '1.0', // This should be managed better
-        inferenceType: 'risk_assessment' as const,
+        modelVersion: '1.0',
+        inferenceType: 'risk_assessment',
         input: aiInput,
         output: result,
-        status: result.escalateToClinician ? 'pending_review' as const : 'approved' as const,
-        createdAt: new Date().toISOString(),
+        status: result.escalateToClinician ? 'pending_review' : 'approved',
         createdBy: auth.currentUser.uid,
-      };
-
-      await saveAiInference(firestore, inferenceData);
+      });
 
       if (result.escalateToClinician) {
           await createAlert(firestore, {
-              alertId: uuidv4(),
               patientId: patient.uid,
               severity: 'medium',
               code: 'AI_ESCALATION',
               message: `AI assessment for session on ${new Date(session.date).toLocaleDateString()} requires review. Risk level: ${result.riskLevel}.`,
               status: 'open',
-              createdAt: new Date().toISOString(),
-              createdBy: 'system',
           });
           toast({
             title: 'Assessment Complete & Escalated',
-            description: 'The AI assessment requires your review and has been added to the queue.',
+            description: 'The AI assessment requires clinician review and has been added to their queue.',
           });
       } else {
         toast({

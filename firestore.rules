@@ -1,167 +1,146 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    function isSignedIn() { return request.auth != null; }
-    function getUserData() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function getUserRole() { return getUserData().role; }
-    function isAdmin() { return getUserRole() == 'admin'; }
-    function isDoctor() { return getUserRole() == 'doctor'; }
-    function isNurse() { return getUserRole() == 'nurse'; }
-    function isPatient() { return getUserRole() == 'patient'; }
-    function isOwnUser(userId) { return request.auth.uid == userId; }
-    function isClinician() { return isDoctor() || isNurse() || isAdmin(); }
 
+    // Global helper functions
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+    function getUserData(userId) { 
+      return get(/databases/$(database)/documents/users/$(userId)).data; 
+    }
+    function getRequestingUserData() {
+      return getUserData(request.auth.uid);
+    }
+    function getRole(userId) { 
+      return getUserData(userId).role;
+    }
+    function getRequestingUserRole() {
+      return getRequestingUserData().role;
+    }
+    function isAdmin() { 
+      return getRequestingUserRole() == 'admin'; 
+    }
+    function isDoctor() { 
+      return getRequestingUserRole() == 'doctor'; 
+    }
+    function isNurse() { 
+      return getRequestingUserRole() == 'nurse'; 
+    }
+    function isPatient() { 
+      return getRequestingUserRole() == 'patient'; 
+    }
+    function isOwner(userId) { 
+      return request.auth.uid == userId; 
+    }
+    function isClinician() { 
+      return isDoctor() || isNurse(); 
+    }
+    
+    // Consent-related helper functions
+    function hasConsent(patientId, consentType) {
+        let consents = getUserData(patientId).consents;
+        return consents != null && consents[consentType] == true;
+    }
     function hasImageConsent(patientId) {
-      let consents = get(get(/databases/$(database)/documents/users/$(patientId)).data, 'consents', null);
-      return consents != null && consents.imageAnalysis == true;
+      return hasConsent(patientId, 'imageAnalysis');
     }
-    
     function hasAIConsent(patientId) {
-      let consents = get(get(/databases/$(database)/documents/users/$(patientId)).data, 'consents', null);
-      return consents != null && consents.aiUse == true;
-    }
-    
-    function isDuringActiveSession(patientId) {
-      let activeSession = get(/databases/$(database)/documents/active_sessions/$(patientId));
-      return activeSession.exists && 
-             request.time >= activeSession.data.startTime && 
-             request.time <= activeSession.data.endTime;
+      return hasConsent(patientId, 'aiUse');
     }
 
-    // Helper function to safely check for image uploads and consent.
-    function canWriteSessionWithImages(resource) {
-      let accessSite = get(resource.data, 'accessSite', null);
-      if (accessSite == null) {
-        return true; // No access site info, so no images.
-      }
-      let imageUrls = get(accessSite, 'imageUrls', null);
-      if (imageUrls == null || imageUrls.size() == 0) {
-        return true; // No images provided.
-      }
-      // Images are provided, so we must check consent.
-      return hasImageConsent(resource.data.patientId);
+    // This function checks if an image is being uploaded and if consent is given.
+    function canWriteWithImages(patientId, resource) {
+        let accessSite = resource.data.get('accessSite', null);
+        if (accessSite == null || !('imageUrls' in accessSite) || accessSite.imageUrls == null || accessSite.imageUrls.size() == 0) {
+            return true; // No images, so it's fine.
+        }
+        return hasImageConsent(patientId); // Images exist, so check consent.
     }
 
-    // Users collection
+
+    // --- Collection Rules ---
+
+    // Users collection: Governs who can read, create, and manage user profiles.
     match /users/{userId} {
-      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwnUser(userId));
-      allow create: if isSignedIn() && (isOwnUser(userId) || isAdmin());
-      allow update: if isSignedIn() && (isAdmin() || isOwnUser(userId));
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(userId));
+      allow create: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
       allow delete: if isAdmin();
     }
 
-    // Treatment sessions
+    // Treatment sessions: Manages dialysis session records.
     match /treatment_sessions/{sessionId} {
-      allow create: if isSignedIn() && (isPatient() || isClinician() || isAdmin()) && canWriteSessionWithImages(request.resource);
-      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || (isPatient() && resource.data.status == 'draft'));
+      allow create: if isSignedIn() && (isPatient() || isClinician()) && canWriteWithImages(request.resource.data.patientId, request.resource);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isClinician() || (isOwner(resource.data.patientId) && resource.data.status == 'draft'));
       allow delete: if isAdmin();
     }
-    
-    // AI Inferences rules
+
+    // AI Inferences: Secures the inputs and outputs of AI models.
     match /ai_inferences/{inferenceId} {
-      allow create: if isSignedIn() && 
-        (isClinician() || isPatient() || request.auth.uid == 'system') &&
-        hasAIConsent(request.resource.data.patientId);
-      allow read: if isSignedIn() && 
-        (isAdmin() || isClinician() || 
-         (isPatient() && resource.data.patientId == request.auth.uid));
-      allow update: if isSignedIn() && 
-        (isAdmin() || isDoctor()) &&
-        request.resource.data.status in ['approved', 'rejected'];
+      allow create: if isSignedIn() && (isClinician() || isPatient() || isAdmin()) && hasAIConsent(request.resource.data.patientId);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isDoctor()); // Only admins or doctors can approve/reject
+      allow delete: if false; // Inferences are immutable once created/reviewed
+    }
+
+    // Medications: Manages patient medication prescriptions.
+    match /medications/{medicationId} {
+      allow create: if isSignedIn() && (isDoctor() || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isDoctor() || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Patient Data Logs (Medication, Food, Fluid, Symptoms): Append-only logs for patients.
+    match /medication_logs/{logId} {
+      allow create: if isSignedIn() && isOwner(request.resource.data.patientId);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update, delete: if false;
+    }
+
+    match /food_logs/{logId} {
+      allow create: if isSignedIn() && isOwner(request.resource.data.patientId);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isOwner(resource.data.patientId));
       allow delete: if false;
     }
 
-    // Medications
-    match /medications/{medicationId} {
-      allow create: if isSignedIn() && (isDoctor() || isAdmin());
-      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || isDoctor());
-      allow delete: if isAdmin();
-    }
-
-    // Medication Logs
-    match /medication_logs/{logId} {
-        allow create: if isSignedIn() && isPatient();
-        allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(resource.data.patientId));
-        allow update, delete: if false;
-    }
-
-    // Food Logs
-    match /food_logs/{logId} {
-        allow create: if isSignedIn() && isPatient();
-        allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(resource.data.patientId));
-        allow update, delete: if false;
-    }
-
-    // Fluid intake
     match /fluid_intake/{entryId} {
-      allow create: if isSignedIn() && (isPatient() || isAdmin());
-      allow read: if isSignedIn() && (isAdmin() || isDoctor() || isNurse() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isOwnUser(resource.data.patientId) || isAdmin());
-      allow delete: if isAdmin();
+      allow create: if isSignedIn() && isOwner(request.resource.data.patientId);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isOwner(resource.data.patientId));
+      allow delete: if false;
     }
 
-    // Symptoms
     match /symptoms/{entryId} {
-      allow create: if isSignedIn() && (isPatient() || isAdmin());
-      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isOwnUser(resource.data.patientId) || isAdmin());
-      allow delete: if isAdmin();
+      allow create: if isSignedIn() && isOwner(request.resource.data.patientId);
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isOwner(resource.data.patientId));
+      allow delete: if false;
     }
 
-    // Alerts
+    // Alerts: System or clinician-generated alerts for patients.
     match /alerts/{alertId} {
-      allow create: if isSignedIn() && (isClinician() || isPatient() || request.auth.uid == 'system' || isAdmin());
-      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || isClinician());
+      allow create: if isSignedIn() && (isClinician() || isAdmin() || request.resource.data.createdBy == 'system');
+      allow read: if isSignedIn() && (isAdmin() || isClinician() || isOwner(resource.data.patientId));
+      allow update: if isSignedIn() && (isAdmin() || isClinician()); // For acknowledging/resolving
       allow delete: if isAdmin();
     }
-
-    // Audit logs (append-only)
+    
+    // Audit logs: Immutable, append-only logs for compliance.
     match /audit_logs/{logId} {
-      allow create: if isSignedIn(); // Any signed-in user can create an audit log event
-      allow read: if isAdmin() || isClinician(); // Admins and clinicians can read logs
-      allow update, delete: if false; // Logs are immutable
-    }
-
-    // Consents
-    match /consents/{consentId} {
-      allow create: if isSignedIn() && (isPatient() || isDoctor() || isAdmin());
-      allow read: if isSignedIn() && (isAdmin() || isClinician() || resource.data.patientId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || isDoctor() || isOwnUser(resource.data.patientId));
-      allow delete: if isAdmin();
-    }
-
-    // Real-time Metrics
-    match /realtime_metrics/{patientId}/streams/{streamId} {
-      allow create: if isSignedIn() && (isClinician() || isAdmin() || isDuringActiveSession(patientId));
-      allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(patientId));
+      allow create: if isSignedIn();
+      allow read: if isSignedIn() && (isAdmin() || isClinician());
       allow update, delete: if false;
     }
-    
-    // Active Sessions
-    match /active_sessions/{patientId} {
-        allow read: if isSignedIn() && (isClinician() || isAdmin() || isOwnUser(patientId));
-        allow create, update, delete: if isSignedIn() && (isClinician() || isAdmin());
-    }
-    
-    // Digital Twins (system write only)
-    match /digital_twins/{patientId} {
-        allow read: if isSignedIn() && (isClinician() || isAdmin());
-        allow write: if false; // Should be written by a trusted backend service
-    }
 
-    // Compliance & Data Export (admin only)
-    match /compliance_logs/{logId} {
-        allow read, write: if isSignedIn() && isAdmin();
+    // All other collections are locked down by default.
+    // This is a security best practice.
+    match /{document=**} {
+      allow read, write: if false;
     }
-    match /data_exports/{exportId} {
-        allow read, write: if isSignedIn() && isAdmin();
-    }
-
-    // Fallback deny
-    match /{document=**} { allow read, write: if false; }
   }
 }

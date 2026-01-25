@@ -9,6 +9,10 @@
         "--only",
         "auth,firestore"
       ]
+    },
+    "mcp-server": {
+      "command": "",
+      "args": []
     }
   }
 }

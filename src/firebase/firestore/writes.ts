@@ -1,4 +1,3 @@
-
 'use client';
 
 import { doc, addDoc, updateDoc, collection, Firestore, setDoc, getDocs, query, where } from 'firebase/firestore';
@@ -35,7 +34,7 @@ async function createAuditLog(
     };
 
     try {
-        await addDoc(collectionRef, logEntry);
+        await setDoc(doc(firestore, 'audit_logs', logId), logEntry as any);
     } catch (error) {
         console.error("Failed to create audit log:", error);
         // We typically don't want to fail the primary operation if logging fails,
@@ -47,22 +46,22 @@ async function createAuditLog(
 /**
  * Saves an AI inference result to Firestore.
  */
-export async function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInference, 'id' | 'inferenceId' | 'createdAt'>) {
-  const collectionRef = collection(firestore, 'ai_inferences');
+export async function saveAiInference(firestore: Firestore, inferenceData: Omit<AIInference, 'id' | 'inferenceId' | 'createdAt'>): Promise<void> {
+  const inferenceId = uuidv4();
+  const docRef = doc(firestore, 'ai_inferences', inferenceId);
   
-  const dataToSave = {
+  const dataToSave: Omit<AIInference, 'id'> = {
     ...inferenceData,
-    inferenceId: uuidv4(),
+    inferenceId: inferenceId,
     createdAt: new Date().toISOString(),
   };
 
   try {
-    const docRef = await addDoc(collectionRef, dataToSave);
-    await createAuditLog(firestore, dataToSave.createdBy, 'create_ai_inference', { id: docRef.id, type: 'ai_inference' }, { patientId: dataToSave.patientId, riskLevel: dataToSave.output.riskLevel });
-    return docRef;
+    await setDoc(docRef, dataToSave as any);
+    await createAuditLog(firestore, dataToSave.createdBy, 'create_ai_inference', { id: inferenceId, type: 'ai_inference' }, { patientId: dataToSave.patientId, riskLevel: dataToSave.output.riskLevel });
   } catch (serverError) {
     const permissionError = new FirestorePermissionError({
-      path: collectionRef.path,
+      path: docRef.path,
       operation: 'create',
       requestResourceData: dataToSave,
     });
@@ -74,23 +73,23 @@ export async function saveAiInference(firestore: Firestore, inferenceData: Omit<
 /**
  * Creates a new alert in Firestore.
  */
-export async function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id' | 'alertId' | 'createdAt' | 'createdBy'>) {
-  const collectionRef = collection(firestore, 'alerts');
+export async function createAlert(firestore: Firestore, alertData: Omit<Alert, 'id' | 'alertId' | 'createdAt' | 'createdBy'>): Promise<void> {
+  const alertId = uuidv4();
+  const docRef = doc(firestore, 'alerts', alertId);
 
-  const dataToSave = {
+  const dataToSave: Omit<Alert, 'id'> = {
     ...alertData,
-    alertId: uuidv4(),
+    alertId: alertId,
     createdAt: new Date().toISOString(),
     createdBy: 'system',
   };
 
   try {
-    const docRef = await addDoc(collectionRef, dataToSave);
-    await createAuditLog(firestore, dataToSave.createdBy, 'create_alert', { id: docRef.id, type: 'alert' }, { patientId: dataToSave.patientId, severity: dataToSave.severity });
-    return docRef;
+    await setDoc(docRef, dataToSave as any);
+    await createAuditLog(firestore, dataToSave.createdBy, 'create_alert', { id: alertId, type: 'alert' }, { patientId: dataToSave.patientId, severity: dataToSave.severity });
   } catch (serverError) {
     const permissionError = new FirestorePermissionError({
-      path: collectionRef.path,
+      path: docRef.path,
       operation: 'create',
       requestResourceData: dataToSave,
     });
