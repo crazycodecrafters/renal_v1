@@ -267,7 +267,9 @@ export default function NursePatientDetailPage() {
                                                 <Button variant="ghost" size="sm" onClick={() => handleUpdateSession(s.id, 'rejected')} disabled={loadingState[s.id]}>Reject</Button>
                                             </div>
                                         ) : (
-                                             <Button variant="ghost" size="sm">View</Button>
+                                             <Button asChild variant="ghost" size="sm">
+                                                <Link href={`/dashboard/patient/sessions/${s.id}`}>View</Link>
+                                             </Button>
                                         )}
                                     </TableCell>
                                 </TableRow>

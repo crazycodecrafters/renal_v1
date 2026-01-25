@@ -10,7 +10,7 @@ service cloud.firestore {
     function isNurse() { return getUserRole() == 'nurse'; }
     function isPatient() { return getUserRole() == 'patient'; }
     function isOwnUser(userId) { return request.auth.uid == userId; }
-    function isClinician() { return isDoctor() || isNurse(); }
+    function isClinician() { return isDoctor() || isNurse() || isAdmin(); }
 
     function hasImageConsent(patientId) {
       let consents = get(get(/databases/$(database)/documents/users/$(patientId)).data, 'consents', null);

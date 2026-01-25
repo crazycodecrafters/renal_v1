@@ -1,19 +1,24 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { notFound, useParams } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { User as UserIcon, Cake, BriefcaseMedical, HeartPulse } from "lucide-react";
 import RiskAssessmentCard from "@/components/dashboard/risk-assessment-card";
-import { useDoc, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from "@/firebase";
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import type { User, TreatmentSession, Alert } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine, ComposedChart } from 'recharts';
 import { ChartContainer, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { updateSessionStatus } from '@/firebase/firestore/writes';
+import Link from 'next/link';
 
 const chartConfig = {
   preWeight: { label: "Pre-Weight (kg)", color: "hsl(var(--chart-2))" },
@@ -28,6 +33,10 @@ export default function PatientDetailPage() {
   const params = useParams();
   const patientId = params.patientId as string;
   const firestore = useFirestore();
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
+  const [loadingState, setLoadingState] = useState<{ [key: string]: boolean }>({});
+
 
   const patientDocRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -61,6 +70,19 @@ export default function PatientDetailPage() {
         preDiastolic: s.pre.bp.diastolic,
     })).reverse();
   }, [sessions]);
+  
+  const handleUpdateSession = async (sessionId: string, status: 'approved' | 'rejected') => {
+    if (!firestore || !currentUser) return;
+    setLoadingState(prev => ({ ...prev, [sessionId]: true }));
+    try {
+        await updateSessionStatus(firestore, sessionId, status, currentUser.uid);
+        toast({ title: 'Session Updated', description: `Session has been ${status}.` });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Update Failed' });
+    } finally {
+        setLoadingState(prev => ({ ...prev, [sessionId]: false }));
+    }
+  }
 
 
   if (isLoading) {
@@ -188,10 +210,50 @@ export default function PatientDetailPage() {
         <div className="lg:col-span-2 space-y-6">
            <Card>
                 <CardHeader>
-                    <CardTitle>Recent Sessions</CardTitle>
+                    <CardTitle>Recent Treatment Sessions</CardTitle>
+                    <CardDescription>Review and approve patient-logged sessions.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                     <p className="text-sm text-muted-foreground">Detailed table view of all treatment sessions.</p>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Duration</TableHead>
+                                <TableHead>Fluid Removed</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {sessions?.map(s => (
+                                <TableRow key={s.id}>
+                                    <TableCell>{format(new Date(s.date), 'PP p')}</TableCell>
+                                    <TableCell>{s.durationMinutes} min</TableCell>
+                                    <TableCell>{s.fluidRemoved} ml</TableCell>
+                                    <TableCell>
+                                        <Badge variant={s.status === 'completed' || s.status === 'approved' ? 'default' : 'secondary'} className="capitalize">{s.status.replace('_', ' ')}</Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {s.status === 'pending_review' ? (
+                                            <div className="flex gap-2 justify-end">
+                                                <Button variant="outline" size="sm" onClick={() => handleUpdateSession(s.id, 'approved')} disabled={loadingState[s.id]}>Approve</Button>
+                                                <Button variant="ghost" size="sm" onClick={() => handleUpdateSession(s.id, 'rejected')} disabled={loadingState[s.id]}>Reject</Button>
+                                            </div>
+                                        ) : (
+                                             <Button asChild variant="ghost" size="sm">
+                                                <Link href={`/dashboard/patient/sessions/${s.id}`}>View</Link>
+                                             </Button>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                            {sessions?.length === 0 && (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">No treatment sessions found.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         </div>
