@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { notFound, useRouter, useParams } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -36,9 +36,9 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 
-export default function NursePatientDetailPage({ params: paramsPromise }: { params: { patientId: string } }) {
-  const params = use(Promise.resolve(paramsPromise));
-  const { patientId } = params;
+export default function NursePatientDetailPage() {
+  const params = useParams();
+  const patientId = params.patientId as string;
   const firestore = useFirestore();
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
