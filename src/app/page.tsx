@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -104,6 +104,9 @@ export default function Page() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState<Date>();
+  const [dobYear, setDobYear] = useState<number>();
+  const [dobMonth, setDobMonth] = useState<number>();
+  const [dobDay, setDobDay] = useState<number>();
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other' | 'Prefer not to say'>('Male');
 
   // Step 2: Medical
@@ -123,6 +126,21 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (dobYear && dobMonth && dobDay) {
+      // Basic validation to avoid invalid dates like Feb 30
+      const daysInMonth = new Date(dobYear, dobMonth, 0).getDate();
+      if (dobDay > daysInMonth) {
+          setDateOfBirth(undefined);
+      } else {
+          // month is 0-indexed in Date constructor
+          setDateOfBirth(new Date(dobYear, dobMonth - 1, dobDay));
+      }
+    } else {
+      setDateOfBirth(undefined);
+    }
+  }, [dobYear, dobMonth, dobDay]);
 
   const totalPatientSteps = 3;
 
@@ -256,10 +274,38 @@ export default function Page() {
             <div className="space-y-2"><Label>Last Name</Label><Input value={lastName} onChange={(e) => setLastName(e.target.value)} required /></div>
             <div className="space-y-2 col-span-full">
                 <Label>Date of Birth</Label>
-                <Popover>
-                    <PopoverTrigger asChild><Button variant="outline" className={cn("w-full justify-start text-left font-normal",!dateOfBirth && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{dateOfBirth ? format(dateOfBirth, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger>
-                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dateOfBirth} onSelect={setDateOfBirth} captionLayout="dropdown-buttons" fromYear={1920} toYear={new Date().getFullYear()} disabled={{ after: new Date() }} defaultMonth={new Date(new Date().getFullYear() - 30, 0)} initialFocus /></PopoverContent>
-                </Popover>
+                <div className="grid grid-cols-3 gap-4">
+                    <Select onValueChange={(v) => setDobMonth(Number(v))} value={dobMonth?.toString()}>
+                        <SelectTrigger><SelectValue placeholder="Month" /></SelectTrigger>
+                        <SelectContent>
+                            {Array.from({ length: 12 }, (_, i) => (
+                                <SelectItem key={i + 1} value={(i + 1).toString()}>
+                                    {format(new Date(0, i), 'MMMM')}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select onValueChange={(v) => setDobDay(Number(v))} value={dobDay?.toString()}>
+                        <SelectTrigger><SelectValue placeholder="Day" /></SelectTrigger>
+                        <SelectContent>
+                            {Array.from({ length: 31 }, (_, i) => (
+                                <SelectItem key={i + 1} value={(i + 1).toString()}>
+                                    {i + 1}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <Select onValueChange={(v) => setDobYear(Number(v))} value={dobYear?.toString()}>
+                        <SelectTrigger><SelectValue placeholder="Year" /></SelectTrigger>
+                        <SelectContent>
+                            {Array.from({ length: 101 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                                <SelectItem key={year} value={year.toString()}>
+                                    {year}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
             <div className="space-y-2 col-span-full">
                 <Label>Gender</Label>
@@ -434,4 +480,3 @@ export default function Page() {
     </div>
   );
 }
-
