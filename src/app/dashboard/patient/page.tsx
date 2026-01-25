@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Clock, Droplets, Pill, Calendar, ChevronRight, Check } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { User, TreatmentSession, Medication, MedicationLog, FluidIntake } from '@/lib/types';
+import { User, TreatmentSession, Medication, MedicationLog, FluidIntake, AIInference } from '@/lib/types';
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, startOfDay, endOfDay } from 'date-fns';
 import Link from 'next/link';
@@ -15,6 +15,7 @@ import { logMedication } from '@/firebase/firestore/writes';
 import { useToast } from '@/hooks/use-toast';
 import { CareTeamCard } from '@/components/dashboard/care-team-card';
 import { SessionHistoryItem } from '@/components/dashboard/patient/session-history-item';
+import { LatestAIAssessmentCard } from '@/components/dashboard/patient/latest-ai-assessment-card';
 
 const StatCard = ({ icon, title, value, footer }: { icon: React.ReactNode, title: string, value: React.ReactNode, footer: React.ReactNode }) => (
     <Card>
@@ -123,15 +124,28 @@ export default function PatientDashboard() {
       return query(collection(firestore, 'users'), where('role', '==', 'nurse'), limit(1));
   }, [firestore]);
 
+  const inferencesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'ai_inferences'),
+      where('patientId', '==', user.uid),
+      orderBy('createdAt', 'desc'),
+      limit(1)
+    );
+  }, [firestore, user]);
+
   const { data: sessions, isLoading: isSessionsLoading } = useCollection<TreatmentSession>(sessionsQuery);
   const { data: medications, isLoading: isMedsLoading } = useCollection<Medication>(medicationsQuery);
   const { data: medLogs, isLoading: isLogsLoading } = useCollection<MedicationLog>(medicationLogsQuery);
   const { data: fluidIntake, isLoading: isFluidsLoading } = useCollection<FluidIntake>(fluidIntakeQuery);
   const { data: doctors, isLoading: isDoctorsLoading } = useCollection<User>(doctorsQuery);
   const { data: nurses, isLoading: isNursesLoading } = useCollection<User>(nursesQuery);
+  const { data: inferences, isLoading: isInferencesLoading } = useCollection<AIInference>(inferencesQuery);
 
-  const isLoading = isUserLoading || isSessionsLoading || isMedsLoading || isLogsLoading || isFluidsLoading || isDoctorsLoading || isNursesLoading;
+  const isLoading = isUserLoading || isSessionsLoading || isMedsLoading || isLogsLoading || isFluidsLoading || isDoctorsLoading || isNursesLoading || isInferencesLoading;
   
+  const latestInference = inferences?.[0];
+
   const dailyFluidLimit = 1500;
   const totalFluidIntake = fluidIntake?.reduce((acc, entry) => acc + entry.totalMl, 0) || 0;
   const fluidIntakeProgress = (totalFluidIntake / dailyFluidLimit) * 100;
@@ -171,34 +185,13 @@ export default function PatientDashboard() {
                 <Skeleton className="h-36" />
                 <Skeleton className="h-36" />
             </div>
+             <Skeleton className="h-48 w-full" />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-3">
-                    <CardHeader>
-                        <CardTitle>Recent Treatment Sessions</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <Skeleton className="h-20 w-full" />
-                        <Skeleton className="h-20 w-full" />
-                    </CardContent>
-                </Card>
-                 <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Today's Medications</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>My Care Team</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                    </CardContent>
-                </Card>
+                 <Skeleton className="h-48 lg:col-span-3" />
+            </div>
+             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                 <Skeleton className="h-48 lg:col-span-2" />
+                 <Skeleton className="h-48" />
             </div>
         </div>
     );
@@ -257,57 +250,57 @@ export default function PatientDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <Card className="lg:col-span-3">
+      <LatestAIAssessmentCard inference={latestInference} isLoading={isLoading} />
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Recent Treatment Sessions</CardTitle>
+          <Button asChild variant="link" className="text-primary">
+              <Link href="/dashboard/patient/sessions">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            {sessions && sessions.length > 0 ? (
+              sessions.map(session => (
+                  <SessionHistoryItem key={session.id} session={session} />
+              ))
+          ) : (
+              <div className="text-center text-muted-foreground py-8">
+                  <p>No recent sessions found.</p>
+                  <Button asChild variant="link" className="mt-2">
+                      <Link href="/dashboard/patient/sessions/new">Log your first session</Link>
+                  </Button>
+              </div>
+          )}
+        </CardContent>
+      </Card>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Recent Treatment Sessions</CardTitle>
+            <CardTitle>Today's Medications</CardTitle>
             <Button asChild variant="link" className="text-primary">
-                <Link href="/dashboard/patient/sessions">View All <ChevronRight className="w-4 h-4 ml-1" /></Link>
+                <Link href="/dashboard/patient/medications">Manage <ChevronRight className="w-4 h-4 ml-1" /></Link>
             </Button>
           </CardHeader>
-          <CardContent className="space-y-3">
-             {sessions && sessions.length > 0 ? (
-                sessions.map(session => (
-                    <SessionHistoryItem key={session.id} session={session} />
-                ))
-            ) : (
-                <div className="text-center text-muted-foreground py-8">
-                    <p>No recent sessions found.</p>
-                    <Button asChild variant="link" className="mt-2">
-                        <Link href="/dashboard/patient/sessions/new">Log your first session</Link>
-                    </Button>
+          <CardContent className="space-y-4">
+              {medications?.length > 0 ? (
+                <div className="space-y-3">
+                {medications?.map(med => (
+                    <MedicationItem 
+                        key={med.id} 
+                        medication={med} 
+                        isTaken={takenMedicationIds.has(med.id)} 
+                        onTake={handleTakeMedication}
+                    />
+                ))}
                 </div>
-            )}
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">No medications prescribed for today.</p>
+              )}
           </CardContent>
         </Card>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card className="lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Today's Medications</CardTitle>
-              <Button asChild variant="link" className="text-primary">
-                  <Link href="/dashboard/patient/medications">Manage <ChevronRight className="w-4 h-4 ml-1" /></Link>
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-               {medications?.length > 0 ? (
-                 <div className="space-y-3">
-                  {medications?.map(med => (
-                      <MedicationItem 
-                          key={med.id} 
-                          medication={med} 
-                          isTaken={takenMedicationIds.has(med.id)} 
-                          onTake={handleTakeMedication}
-                      />
-                  ))}
-                 </div>
-               ) : (
-                  <p className="text-sm text-muted-foreground text-center py-4">No medications prescribed for today.</p>
-               )}
-            </CardContent>
-          </Card>
-          <CareTeamCard doctors={doctors} nurses={nurses} />
-        </div>
+        <CareTeamCard doctors={doctors} nurses={nurses} />
       </div>
     </div>
   );
