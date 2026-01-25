@@ -10,10 +10,12 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handlePermissionError = (error: FirestorePermissionError) => {
-      const context = error.toContextObject();
-      console.error('Firestore Permission Error Context:', context);
+      // Defensive check in case a malformed error is emitted.
+      const context = error?.toContextObject ? error.toContextObject() : {};
       
-      const description = `You do not have permission to ${context.operation} the document at '${context.path}'. Please check security rules and user permissions.`;
+      const operation = context.operation || 'perform an operation';
+      const path = context.path || 'an unknown location';
+      const description = `You do not have permission to ${operation} on '${path}'. Please check security rules and user permissions.`;
 
       toast({
         variant: 'destructive',

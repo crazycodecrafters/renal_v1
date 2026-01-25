@@ -44,8 +44,17 @@ export function useCollection<T>(
       },
       (err) => {
         if (err.code === 'permission-denied') {
+          let path = 'unknown collection';
+          try {
+            // This is an unsafe access to an internal property, but it's often the only way to get the path from a Query object.
+            if (query && (query as any)._query && (query as any)._query.path && (query as any)._query.path.segments) {
+              path = (query as any)._query.path.segments.join('/');
+            }
+          } catch (e) {
+            console.warn("Could not determine path for Firestore permission error on a collection query.", e);
+          }
           const permissionError = new FirestorePermissionError({
-            path: (query as any)._query.path.segments.join('/'),
+            path: path,
             operation: 'list',
           });
           errorEmitter.emit('permission-error', permissionError);
