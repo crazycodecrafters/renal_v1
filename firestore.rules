@@ -114,7 +114,9 @@ service cloud.firestore {
 
     // Audit logs (append-only)
     match /audit_logs/{logId} {
-      allow read, write: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn(); // Any signed-in user can create an audit log event
+      allow read: if isAdmin() || isClinician(); // Admins and clinicians can read logs
+      allow update, delete: if false; // Logs are immutable
     }
 
     // Consents
